@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Các phương án · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Thiết kế · ClinicHub</div>
+        <h1>Các phương án kiến trúc và kỹ thuật</h1>
+        <p class="dau-trang__phu">So sánh các phương án cho những bài toán trọng yếu: chống double-booking, phiếu QR check-in, truy cập dữ liệu EF Core và cơ chế phạt hủy muộn.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="ket-luan-phuong-an" data-muc="Tóm tắt các lựa chọn chốt">Tóm tắt các lựa chọn chốt</h3>
+        <ul>
+          <li><strong>Chống đặt trùng slot:</strong> Chọn <strong>PA-1B</strong> (Optimistic Concurrency <code>RowVersion</code> + Filtered Unique Index trên DB), ghi chi tiết tại <a href="adr-0001-chong-dat-trung-slot.html">ADR-0001</a>.</li>
+          <li><strong>Phiếu QR check-in:</strong> Chọn <strong>PA-2B</strong> (Opaque Token ngẫu nhiên + HMAC-SHA256 hash lưu bảng <code>CheckInTokens</code>), ghi chi tiết tại <a href="adr-0002-phieu-qr-check-in.html">ADR-0002</a>.</li>
+          <li><strong>Truy cập dữ liệu tầng Application:</strong> Chọn <strong>PA-3A</strong> (<code>IApplicationDbContext</code> + Domain Repositories chuyên biệt cho ghi/khóa phức tạp như <code>IncrementLateCancelCountAsync</code>).</li>
+        </ul>
+      </div>
+
+      <h2 id="bai-toan-1">Bài toán 1: Chống đặt trùng khung giờ (Double-Booking)</h2>
+
+      <div class="pa">
+        <div class="pa__dau">
+          <span class="pa__ma">PA-1A</span>
+          <span class="pa__ten">Kiểm tra tồn tại trong Application Code không có khóa DB</span>
+          <span class="muc muc--bo">Đã bỏ</span>
+        </div>
+        <p><strong>Cách làm:</strong> Query kiểm tra <code>BookedCount &lt; Capacity</code> rồi thực hiện <code>INSERT Appointment</code> và tăng <code>BookedCount</code> trong handler thông thường.</p>
+        <ul>
+          <li><strong>Ưu:</strong> Code đơn giản, không cấu hình DB đặc thù.</li>
+          <li><strong>Nhược:</strong> Bị race condition (TOCTOU) ngay khi 2 request đến cùng mili-giây; vi phạm yêu cầu phi chức năng 0% double-booking.</li>
+        </ul>
+      </div>
+
+      <div class="pa">
+        <div class="pa__dau">
+          <span class="pa__ma">PA-1B</span>
+          <span class="pa__ten">Optimistic Concurrency (<code>RowVersion</code>) kết hợp Filtered Unique Index</span>
+          <span class="muc">Đề xuất</span>
+        </div>
+        <p><strong>Cách làm:</strong> Bảng <code>ScheduleSlots</code> có concurrency token <code>RowVersion</code>; đồng thời bảng <code>Appointments</code> có Filtered Unique Index trên <code>ScheduleSlotId</code> với điều kiện <code>Status IN ('Confirmed', 'CheckedIn') AND IsDeleted = 0</code> (với slot <code>Capacity = 1</code>).</p>
+        <ul>
+          <li><strong>Ưu:</strong> Không khóa dòng lâu (high throughput), ngăn chặn 100% double-booking ở tầng DB ngay cả khi chạy nhiều instance WebApi; khớp chuẩn <code>AGENTS.md</code> mục 9.</li>
+          <li><strong>Nhược:</strong> Cần bắt <code>DbUpdateConcurrencyException</code> / unique constraint violation để trả HTTP <code>409 Conflict</code> rõ ràng.</li>
+        </ul>
+      </div>
+
+      <div class="pa">
+        <div class="pa__dau">
+          <span class="pa__ma">PA-1C</span>
+          <span class="pa__ten">Distributed Lock bằng Redis (Redlock) cho mỗi <code>ScheduleSlotId</code></span>
+          <span class="muc muc--thap">Đường lui</span>
+        </div>
+        <p><strong>Cách làm:</strong> Bắt giữ khóa Redis theo <code>slot:{id}</code> trước khi kiểm tra và ghi DB.</p>
+        <ul>
+          <li><strong>Ưu:</strong> Giảm va chạm ghi DB khi lưu lượng cực cao.</li>
+          <li><strong>Nhược:</strong> Kéo thêm hạ tầng Redis bắt buộc ở giai đoạn 1; nếu thiếu Unique Index ở DB vẫn tiềm ẩn rủi ro khi lock hết hạn sớm. Giữ làm phương án mở rộng nếu lượng đặt lịch tăng vọt.</li>
+        </ul>
+      </div>
+
+      <h2 id="bai-toan-2">Bài toán 2: Cơ chế phiếu QR Check-in</h2>
+
+      <div class="pa">
+        <div class="pa__dau">
+          <span class="pa__ma">PA-2A</span>
+          <span class="pa__ten">Mã hóa trực tiếp thông tin lịch hẹn thành JWT tự chứa (Stateless QR)</span>
+          <span class="muc muc--bo">Đã bỏ</span>
+        </div>
+        <p><strong>Cách làm:</strong> Ký một JWT chứa <code>AppointmentId</code>, <code>PatientId</code>, <code>Exp</code> và render thành QR; lễ tân quét thì verify chữ ký JWT.</p>
+        <ul>
+          <li><strong>Ưu:</strong> Không cần bảng <code>CheckInTokens</code>.</li>
+          <li><strong>Nhược:</strong> Khó thu hồi tức thì khi bệnh nhân hủy/đổi lịch; vẫn phải truy vấn DB để chống quét lặp lại; kích thước chuỗi QR dài gây khó quét trên camera độ phân giải thấp.</li>
+        </ul>
+      </div>
+
+      <div class="pa">
+        <div class="pa__dau">
+          <span class="pa__ma">PA-2B</span>
+          <span class="pa__ten">Opaque Token ngắn gọn + HMAC-SHA256 Hash trong bảng <code>CheckInTokens</code></span>
+          <span class="muc">Đề xuất</span>
+        </div>
+        <p><strong>Cách làm:</strong> Sinh mã ngẫu nhiên 32-byte URL-safe (gọn cho QR), lưu <code>TokenHash</code> (HMAC-SHA256) vào <code>CheckInTokens</code> gắn với <code>AppointmentId</code>, có <code>ExpiresAt</code> và <code>UsedAt</code>.</p>
+        <ul>
+          <li><strong>Ưu:</strong> QR gọn, dễ quét; thu hồi tức thì khi hủy/đổi lịch; đảm bảo dùng đúng 1 lần; không lộ PII hay mã hóa nội bộ trong ảnh QR nếu bị chụp trộm; nếu DB bị lộ cũng không tái tạo được token gốc.</li>
+          <li><strong>Nhược:</strong> Cần tra cứu DB 1 lần theo <code>TokenHash</code> (có index nên &lt; 5ms).</li>
+        </ul>
+      </div>
+
+      <h2 id="bai-toan-3">Bài toán 3: Tầng trừu tượng dữ liệu (<code>IApplicationDbContext</code> vs Repository)</h2>
+
+      <div class="pa">
+        <div class="pa__dau">
+          <span class="pa__ma">PA-3A</span>
+          <span class="pa__ten"><code>IApplicationDbContext</code> cho Query/CRUD chuẩn + Service/Repository chuyên biệt cho cập nhật nguyên tử</span>
+          <span class="muc">Đề xuất</span>
+        </div>
+        <p><strong>Cách làm:</strong> Query dùng <code>IApplicationDbContext</code> với <code>AsNoTracking()</code> + projection trực tiếp ra DTO theo chuẩn <code>AGENTS.md</code>. Các thao tác cập nhật liên miền hoặc đếm nguyên tử (như <code>IUserPenaltyRepository.IncrementLateCancelCountAsync</code>) đóng gói qua interface tường minh ở Application và hiện thực ở Infrastructure.</p>
+        <ul>
+          <li><strong>Ưu:</strong> Đọc dữ liệu cực gọn, không bọc thừa Generic Repository; đồng thời cô lập được logic cập nhật nguyên tử/concurrency phức tạp để dễ unit test handler.</li>
+          <li><strong>Nhược:</strong> Nhóm phải thống nhất rõ quy ước không gọi lẫn lộn nhiều repository cho cùng một query đọc.</li>
+        </ul>
+      </div>
+
+      <div class="pa">
+        <div class="pa__dau">
+          <span class="pa__ma">PA-3B</span>
+          <span class="pa__ten">Generic Repository <code>IRepository&lt;T&gt;</code> cho toàn bộ mọi thực thể</span>
+          <span class="muc muc--bo">Đã bỏ</span>
+        </div>
+        <p><strong>Cách làm:</strong> Bọc mọi <code>DbSet&lt;T&gt;</code> sau <code>IRepository&lt;T&gt;</code>.</p>
+        <ul>
+          <li><strong>Nhược:</strong> Tạo lớp trừu tượng thừa trên EF Core, làm khó việc viết projection linh hoạt <code>Select(...)</code> và dễ gây N+1 hoặc tải thừa entity ra bộ nhớ.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

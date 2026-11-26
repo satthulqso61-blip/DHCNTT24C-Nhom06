@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Thiết kế API · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Thiết kế · ClinicHub</div>
+        <h1>Thiết kế hợp đồng API (REST `/api/v1`)</h1>
+        <p class="dau-trang__phu">Toàn bộ endpoint, request/response JSON (camelCase tiếng Anh), phân quyền, phân trang và chuẩn lỗi RFC 9457 ProblemDetails.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="quy-uoc-api" data-muc="Quy ước API chung">Quy ước API chung</h3>
+        <ul>
+          <li><strong>Base path:</strong> <code>/api/v1</code>; mặc định mọi endpoint đều yêu cầu <code>[Authorize]</code>, endpoint công khai phải gắn <code>[AllowAnonymous]</code> tường minh.</li>
+          <li><strong>Phân trang chuẩn:</strong> Query <code>?page=1&amp;pageSize=20</code> (tối đa <code>100</code>); response luôn có dạng <code>{ "items": [...], "totalCount": 120, "page": 1, "pageSize": 20 }</code>.</li>
+          <li><strong>Health checks &amp; OpenAPI:</strong> <code>GET /health/live</code>, <code>GET /health/ready</code>, và Scalar/Swagger ở môi trường non-prod.</li>
+          <li><strong>Ngôn ngữ định danh:</strong> 100% đường dẫn, tên tham số, tên field JSON và mã lỗi <code>code</code> dùng <strong>tiếng Anh chuẩn</strong>.</li>
+        </ul>
+      </div>
+
+      <h2 id="chuan-loi">Chuẩn lỗi RFC 9457 ProblemDetails</h2>
+      <p>Middleware toàn cục chuyển mọi lỗi validation, lỗi miền và ngoại lệ hệ thống thành <code>application/problem+json</code>, không bao giờ lộ stack trace hay SQL nội bộ.</p>
+      <pre><code>{
+  "type": "https://clinichub.local/errors/booking.user_locked",
+  "title": "Booking privileges temporarily locked",
+  "status": 403,
+  "detail": "Your account is locked from creating new bookings until 2026-12-03T08:15:00Z due to 3 late cancellations.",
+  "instance": "/api/v1/appointments",
+  "code": "booking.user_locked",
+  "bookingLockedUntil": "2026-12-03T08:15:00Z",
+  "traceId": "00-7d4b3a9f2c8e11b0943210-1a2b3c4d-00"
+}</code></pre>
+
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr>
+              <th>HTTP</th>
+              <th>Mã lỗi tiêu biểu (<code>code</code>)</th>
+              <th>Ngữ cảnh phát sinh</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>400</code></td><td><code>validation.failed</code></td><td>FluentValidation thất bại (kèm object <code>errors</code> theo từng field)</td></tr>
+            <tr><td><code>401</code></td><td><code>auth.invalid_credentials</code>, <code>auth.token_expired</code></td><td>Sai mật khẩu, JWT hoặc RefreshToken hết hạn/thu hồi</td></tr>
+            <tr><td><code>403</code></td><td><code>booking.user_locked</code>, <code>auth.forbidden</code></td><td><code>BookingLockedUntil &gt; UtcNow</code> hoặc truy cập tài nguyên không thuộc quyền sở hữu</td></tr>
+            <tr><td><code>404</code></td><td><code>appointment.not_found</code>, <code>slot.not_found</code></td><td>Không tìm thấy bản ghi hoặc đã bị soft-delete</td></tr>
+            <tr><td><code>409</code></td><td><code>slot.already_booked</code>, <code>qr.already_used</code>, <code>medical_record.already_finalized</code></td><td>Xung đột concurrency <code>RowVersion</code> hoặc vi phạm bất biến trạng thái</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="api-vai-tro-1">Vai trò 1 · Auth &amp; Users (Phạm Minh Tân)</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Method &amp; Route</th><th>Quyền</th><th>Mô tả &amp; Field trọng tâm</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>POST /api/v1/auth/register</code></td><td>Public</td><td>Đăng ký tài khoản <code>Patient</code> (<code>email</code>, <code>password</code>, <code>fullName</code>, <code>phoneNumber</code>)</td></tr>
+            <tr><td><code>POST /api/v1/auth/login</code></td><td>Public</td><td>Trả <code>accessToken</code>, <code>expiresAtUtc</code>, <code>refreshToken</code> (hoặc cookie <code>HttpOnly</code>), <code>user</code></td></tr>
+            <tr><td><code>POST /api/v1/auth/refresh</code></td><td>Public</td><td>Xoay vòng <code>RefreshToken</code>; phát hiện dùng lại token đã thu hồi sẽ khóa toàn chuỗi</td></tr>
+            <tr><td><code>POST /api/v1/auth/logout</code></td><td>Authenticated</td><td>Thu hồi <code>RefreshToken</code> hiện tại</td></tr>
+            <tr><td><code>GET /api/v1/users/me</code></td><td>Authenticated</td><td>Trả hồ sơ, <code>lateCancelCount</code>, <code>lastLateCancelAt</code>, <code>bookingLockedUntil</code></td></tr>
+            <tr><td><code>PUT /api/v1/users/me/profile</code></td><td><code>Patient</code></td><td>Cập nhật <code>fullName</code>, <code>phoneNumber</code>, <code>dateOfBirth</code>, <code>gender</code>, <code>nationalIdMasked</code>, <code>address</code></td></tr>
+            <tr><td><code>GET /api/v1/admin/users</code></td><td><code>ClinicAdmin</code></td><td>Danh sách người dùng phân trang, lọc theo <code>role</code>, <code>isLocked</code>, <code>search</code></td></tr>
+            <tr><td><code>POST /api/v1/users/{id}/booking-lock/unlock</code></td><td><code>ClinicAdmin</code></td><td>Gỡ khóa <code>BookingLockedUntil</code>, reset <code>LateCancelCount = 0</code> (yêu cầu <code>reason</code> để ghi audit)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre><code>// GET /api/v1/users/me (200 OK)
+{
+  "id": "01936a10-2b3c-7000-8000-000000000001",
+  "email": "nguyen.van.a@example.com",
+  "fullName": "Nguyen Van A",
+  "phoneNumber": "0901234567",
+  "role": "Patient",
+  "lateCancelCount": 2,
+  "lastLateCancelAt": "2026-11-25T09:30:00Z",
+  "bookingLockedUntil": null,
+  "isBookingLocked": false
+}</code></pre>
+
+      <h2 id="api-vai-tro-2">Vai trò 2 · Clinics, Specialties, Doctors &amp; Services (Nguyễn Minh Thông)</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Method &amp; Route</th><th>Quyền</th><th>Mô tả</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>GET /api/v1/clinics</code></td><td>Public</td><td>Tìm kiếm &amp; phân trang phòng khám (<code>search</code>, <code>city</code>, <code>isActive</code>)</td></tr>
+            <tr><td><code>GET /api/v1/clinics/{id}</code></td><td>Public</td><td>Chi tiết phòng khám kèm danh sách chuyên khoa &amp; dịch vụ</td></tr>
+            <tr><td><code>POST / PUT / DELETE /api/v1/clinics</code></td><td><code>ClinicAdmin</code></td><td>Quản trị danh mục phòng khám (soft-delete nếu không còn lịch hẹn active)</td></tr>
+            <tr><td><code>GET / POST / PUT /api/v1/specialties</code></td><td>Public (GET) / <code>ClinicAdmin</code></td><td>Quản lý danh mục chuyên khoa</td></tr>
+            <tr><td><code>GET /api/v1/doctors</code></td><td>Public</td><td>Lọc bác sĩ theo <code>clinicId</code>, <code>specialtyId</code>, <code>search</code>, phân trang</td></tr>
+            <tr><td><code>GET /api/v1/doctors/{id}</code></td><td>Public</td><td>Thông tin chi tiết bác sĩ (<code>licenseNumber</code>, <code>yearsOfExperience</code>, <code>bio</code>)</td></tr>
+            <tr><td><code>POST / PUT / DELETE /api/v1/doctors</code></td><td><code>ClinicAdmin</code></td><td>Tạo/cập nhật/ngưng hoạt động bác sĩ</td></tr>
+            <tr><td><code>GET / POST / PUT /api/v1/services</code></td><td>Public (GET) / <code>ClinicAdmin</code></td><td>Quản lý dịch vụ khám (<code>name</code>, <code>durationMinutes</code>, <code>priceAmount</code>, <code>currency</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="api-vai-tro-3">Vai trò 3 · Schedules, Slots &amp; Appointments (Trần Thị Kim Quyên)</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Method &amp; Route</th><th>Quyền</th><th>Mô tả</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>POST /api/v1/doctors/{doctorId}/schedules</code></td><td><code>ClinicAdmin</code>, <code>Doctor</code></td><td>Tạo ca làm việc &amp; sinh tự động các <code>ScheduleSlots</code> theo <code>slotDurationMinutes</code></td></tr>
+            <tr><td><code>GET /api/v1/slots/available</code></td><td>Public</td><td>Truy vấn slot còn trống (<code>doctorId</code>, <code>clinicId</code>, <code>fromDateUtc</code>, <code>toDateUtc</code>)</td></tr>
+            <tr><td><code>PATCH /api/v1/slots/{slotId}/block</code></td><td><code>ClinicAdmin</code>, <code>Doctor</code></td><td>Khóa hoặc mở khóa slot trống (từ chối nếu đang có lịch <code>Confirmed</code>)</td></tr>
+            <tr><td><code>POST /api/v1/appointments</code></td><td><code>Patient</code></td><td>Đặt lịch mới; hỗ trợ header <code>Idempotency-Key</code>; kiểm tra <code>BookingLockedUntil</code> &amp; <code>RowVersion</code></td></tr>
+            <tr><td><code>GET /api/v1/appointments</code></td><td>Authenticated</td><td>Bệnh nhân xem lịch của mình; Bác sĩ xem lịch được phân công; Lễ tân/Admin lọc theo phòng khám &amp; ngày</td></tr>
+            <tr><td><code>GET /api/v1/appointments/{id}</code></td><td>Authenticated</td><td>Chi tiết lịch hẹn (kiểm tra ownership / clinic scope)</td></tr>
+            <tr><td><code>POST /api/v1/appointments/{id}/reschedule</code></td><td><code>Patient</code></td><td>Đổi sang <code>newScheduleSlotId</code> (giải phóng slot cũ, khóa slot mới trong 1 transaction)</td></tr>
+            <tr><td><code>POST /api/v1/appointments/{id}/cancel</code></td><td><code>Patient</code>, <code>ClinicAdmin</code></td><td>Hủy lịch; nếu bệnh nhân hủy muộn (&lt; 2h) thì gọi <code>IncrementLateCancelCountAsync</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre><code>// POST /api/v1/appointments (Request)
+// Headers: Authorization: Bearer &lt;jwt&gt;, Idempotency-Key: 9b2f8c1d-...
+{
+  "doctorId": "01936a20-1111-7000-8000-000000000010",
+  "clinicId": "01936a20-2222-7000-8000-000000000020",
+  "medicalServiceId": "01936a20-3333-7000-8000-000000000030",
+  "scheduleSlotId": "01936a20-4444-7000-8000-000000000040",
+  "symptomsNote": "Mild fever and cough for 2 days"
+}
+
+// POST /api/v1/appointments/{id}/cancel (200 OK Response)
+{
+  "appointmentId": "01936a30-5555-7000-8000-000000000050",
+  "status": "Cancelled",
+  "isLateCancel": true,
+  "lateCancelCount": 3,
+  "bookingLockedUntil": "2026-12-03T08:15:00Z"
+}</code></pre>
+
+      <h2 id="api-vai-tro-4">Vai trò 4 · QR Tickets, Check-in &amp; Medical Records (Trương Đang Quy)</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Method &amp; Route</th><th>Quyền</th><th>Mô tả</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>GET /api/v1/appointments/{id}/qr-ticket</code></td><td><code>Patient</code></td><td>Lấy hoặc tái cấp mã QR cho lịch hẹn <code>Confirmed</code> (trả <code>qrPayload</code>, <code>expiresAtUtc</code>)</td></tr>
+            <tr><td><code>POST /api/v1/check-ins/verify</code></td><td><code>Receptionist</code></td><td>Kiểm tra hợp lệ mã QR trước khi bấm xác nhận (trả thông tin bệnh nhân, bác sĩ, khung giờ)</td></tr>
+            <tr><td><code>POST /api/v1/check-ins/confirm</code></td><td><code>Receptionist</code></td><td>Đánh dấu <code>CheckInToken.UsedAt</code> và chuyển <code>Appointment.Status = CheckedIn</code> (một lần duy nhất)</td></tr>
+            <tr><td><code>POST /api/v1/medical-records</code></td><td><code>Doctor</code></td><td>Tạo/cập nhật bản nháp hồ sơ khám &amp; danh sách <code>prescriptions</code> cho lịch hẹn <code>CheckedIn</code></td></tr>
+            <tr><td><code>PUT /api/v1/medical-records/{id}</code></td><td><code>Doctor</code></td><td>Chỉnh sửa bản nháp khi <code>IsFinalized == false</code></td></tr>
+            <tr><td><code>POST /api/v1/medical-records/{id}/finalize</code></td><td><code>Doctor</code></td><td>Chốt hồ sơ (<code>IsFinalized = true</code>), khóa chỉnh sửa và chuyển lịch hẹn sang <code>Completed</code></td></tr>
+            <tr><td><code>GET /api/v1/medical-records/{id}</code></td><td><code>Patient</code>, <code>Doctor</code></td><td>Xem chi tiết hồ sơ khám &amp; đơn thuốc (kiểm ownership nghiêm ngặt)</td></tr>
+            <tr><td><code>GET /api/v1/patients/me/medical-records</code></td><td><code>Patient</code></td><td>Danh sách hồ sơ khám đã hoàn tất của chính bệnh nhân đang đăng nhập</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre><code>// POST /api/v1/check-ins/confirm (Request &amp; Response)
+// Request:
+{
+  "qrPayload": "CH1:8fK9mPq2xR7vT4wZ1nL6yB3cD5hJ0sA..."
+}
+
+// Response (200 OK):
+{
+  "appointmentId": "01936a30-5555-7000-8000-000000000050",
+  "appointmentCode": "APT-20261126-0042",
+  "patientFullName": "Nguyen Van A",
+  "doctorFullName": "Dr. Tran Binh",
+  "checkedInAtUtc": "2026-11-26T01:45:00Z",
+  "status": "CheckedIn"
+}</code></pre>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

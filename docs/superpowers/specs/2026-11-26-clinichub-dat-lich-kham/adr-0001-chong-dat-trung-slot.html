@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ADR-0001 · Chống đặt trùng slot · ClinicHub</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">ADR-0001 · Kiến trúc đồng thời</div>
+        <h1>Chống đặt trùng khung giờ bằng RowVersion + Filtered Unique Index</h1>
+        <p class="dau-trang__phu">Quyết định cơ chế bảo đảm an toàn đồng thời (concurrency control) khi nhiều bệnh nhân đặt cùng một <code>ScheduleSlot</code>.</p>
+      </header>
+
+      <h2 id="boi-canh">Bối cảnh</h2>
+      <p>Trong giờ cao điểm (nhiều bệnh nhân cùng săn khung giờ buổi sáng của bác sĩ nổi tiếng), hai hoặc nhiều yêu cầu <code>POST /api/v1/appointments</code> có thể chạm tới backend gần như đồng thời cho cùng một <code>ScheduleSlotId</code>. Nếu chỉ kiểm tra điều kiện <code>Status == Available</code> ở tầng Application, hệ thống sẽ bị double-booking.</p>
+
+      <h2 id="quyet-dinh">Quyết định (26/11/2026)</h2>
+      <div class="the">
+        <p>Áp dụng cơ chế bảo vệ hai lớp (defense in depth) tại tầng ứng dụng và cơ sở dữ liệu:</p>
+        <ol class="buoc">
+          <li><strong>Lớp 1 — Concurrency Token trên <code>ScheduleSlots</code>:</strong> Cột <code>RowVersion</code> (<code>byte[]</code> / <code>xmin</code> trên PostgreSQL) được EF Core kiểm tra tự động trong câu lệnh <code>UPDATE ScheduleSlots SET BookedCount = BookedCount + 1, Status = ... WHERE Id = @id AND RowVersion = @v</code>.</li>
+          <li><strong>Lớp 2 — Filtered Unique Index trên <code>Appointments</code>:</strong> Với mô hình 1 slot = 1 bệnh nhân (<code>Capacity = 1</code> mặc định), tạo unique index <code>UX_Appointments_ActiveSlot</code> trên <code>(ScheduleSlotId)</code> với điều kiện lọc <code>Status IN ('Confirmed', 'CheckedIn') AND IsDeleted = 0</code>.</li>
+          <li><strong>Xử lý xung đột:</strong> Bọc thao tác trong <code>TransactionBehavior</code>. Khi xảy ra <code>DbUpdateConcurrencyException</code> hoặc lỗi vi phạm Unique Index, chuyển đổi thành <code>Error.Conflict("slot.already_booked", ...)</code> và trả HTTP <code>409 Conflict</code> theo chuẩn ProblemDetails.</li>
+        </ol>
+      </div>
+
+      <h2 id="he-qua">Hệ quả</h2>
+      <ul>
+        <li><strong>Tích cực:</strong> Bảo đảm tuyệt đối không thể tồn tại 2 lịch hẹn đang hoạt động trên cùng một slot đơn, kể cả khi scale-out nhiều container WebApi; không cần dựng thêm Redis cluster ở giai đoạn đầu.</li>
+        <li><strong>Đánh đổi:</strong> Nếu sau này mở rộng một <code>ScheduleSlot</code> có <code>Capacity &gt; 1</code> (ví dụ tiêm chủng theo nhóm), cần bỏ Filtered Unique Index đơn slot và dựa hoàn toàn vào <code>RowVersion</code> + kiểm tra điều kiện <code>BookedCount &lt; Capacity</code> ở câu lệnh SQL nguyên tử.</li>
+        <li><strong>Kiểm thử bắt buộc:</strong> Viết integration test dùng Testcontainers bắn 10 task song song vào cùng 1 <code>ScheduleSlotId</code> để xác nhận chỉ đúng 1 task trả <code>201 Created</code> và 9 task trả <code>409 Conflict</code>.</li>
+      </ul>
+
+      <h2 id="phuong-an-da-loai">Phương án đã loại</h2>
+      <ul>
+        <li><strong>Kiểm tra ứng dụng thuần túy:</strong> Bị loại do race condition TOCTOU.</li>
+        <li><strong><code>SERIALIZABLE</code> transaction cho toàn bộ bảng:</strong> Bị loại do tăng tỷ lệ deadlock và giảm thông lượng đọc danh sách slot.</li>
+        <li><strong>Redis Distributed Lock (Redlock):</strong> Xếp làm phương án dự phòng nếu tương lai cần rate-shaping trước DB.</li>
+      </ul>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

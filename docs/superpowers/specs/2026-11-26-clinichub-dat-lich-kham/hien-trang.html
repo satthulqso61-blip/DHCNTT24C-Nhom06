@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Hiện trạng · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Phân tích · ClinicHub</div>
+        <h1>Hiện trạng hệ thống và kho mã nguồn</h1>
+        <p class="dau-trang__phu">Xác minh những gì đã có thực tế trong kho mã nguồn và phân tách rõ với các giả định nghiệp vụ của đề tài ĐT03.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="ket-luan-hien-trang" data-muc="Kết luận hiện trạng">Kết luận hiện trạng</h3>
+        <p>Kho mã nguồn <code>e:\BTL-PTPMHDT</code> hiện là dự án khởi tạo mới (greenfield): mới chỉ có bộ quy chuẩn phát triển trong <code>AGENTS.md</code> và cấu hình Git, <strong>chưa có mã nguồn Backend (.NET 10), chưa có Frontend (React), và chưa có schema cơ sở dữ liệu</strong>. Mọi thiết kế trong bộ spec này là thiết kế mới tuân thủ bắt buộc các quy chuẩn đã xác minh trong <code>AGENTS.md</code>.</p>
+      </div>
+
+      <h2 id="bang-chung-repo">Kiểm kê thực tế trong kho mã nguồn</h2>
+      <p>Bảng dưới đây liệt kê toàn bộ thành phần đã kiểm tra trực tiếp trong workspace tại ngày 26/11/2026:</p>
+
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr>
+              <th>Hạng mục</th>
+              <th>Trạng thái thực tế</th>
+              <th>Bằng chứng xác minh</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Quy chuẩn dự án &amp; kiến trúc</td>
+              <td>Đã có đầy đủ: quy trình spec HTML, chuẩn .NET 10 Clean Architecture + CQRS + MediatR, React + TS + TanStack Query + RHF/Zod</td>
+              <td><code>AGENTS.md:1-595</code></td>
+            </tr>
+            <tr>
+              <td>Cấu hình Git</td>
+              <td>Đã khởi tạo Git repository</td>
+              <td><code>.git/</code>, <code>.gitignore</code></td>
+            </tr>
+            <tr>
+              <td>Backend Solution (<code>src/</code>, <code>tests/</code>)</td>
+              <td>Chưa tồn tại (chưa tạo <code>.sln</code>, <code>Domain</code>, <code>Application</code>, <code>Infrastructure</code>, <code>WebApi</code>)</td>
+              <td>Kiểm tra thư mục gốc <code>e:\BTL-PTPMHDT</code> ngày 26/11/2026</td>
+            </tr>
+            <tr>
+              <td>Frontend App (React + Vite)</td>
+              <td>Chưa tồn tại (chưa tạo <code>package.json</code>, <code>src/features/*</code>)</td>
+              <td>Kiểm tra thư mục gốc <code>e:\BTL-PTPMHDT</code> ngày 26/11/2026</td>
+            </tr>
+            <tr>
+              <td>Cơ sở dữ liệu &amp; Migrations</td>
+              <td>Chưa tồn tại; không có DB kế thừa (legacy) cần migrate dữ liệu cũ</td>
+              <td>Kiểm tra thư mục gốc <code>e:\BTL-PTPMHDT</code> ngày 26/11/2026</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="rang-buoc-tu-agents">Ràng buộc kỹ thuật bắt buộc từ AGENTS.md</h2>
+      <p>Mặc dù chưa có code, <code>AGENTS.md</code> đã khóa chặt nhiều quyết định nền tảng mà mọi thành viên phải tuân theo:</p>
+      <ul>
+        <li><strong>Tách lớp tuyệt đối (<code>AGENTS.md:208-221</code>):</strong> <code>Domain</code> không tham chiếu EF Core, MediatR hay JSON attribute; <code>WebApi</code> không chứa logic nghiệp vụ.</li>
+        <li><strong>Vertical slice + 6 Pipeline Behaviors (<code>AGENTS.md:250-289</code>):</strong> <code>LoggingBehavior</code> → <code>ValidationBehavior</code> → <code>AuthorizationBehavior</code> → <code>PerformanceBehavior</code> → <code>TransactionBehavior</code> → <code>CachingBehavior</code>.</li>
+        <li><strong>Chuẩn lỗi RFC 9457 ProblemDetails (<code>AGENTS.md:318-329</code>):</strong> Không dùng exception cho luồng nghiệp vụ thông thường; dùng <code>Result&lt;T&gt;</code>/<code>Error</code> và map thành HTTP 400/401/403/404/409/500 kèm <code>traceId</code>.</li>
+        <li><strong>EF Core 10 &amp; bảo mật (<code>AGENTS.md:331-370</code>):</strong> Fluent API qua <code>IEntityTypeConfiguration&lt;T&gt;</code>, <code>RowVersion</code> cho concurrency token, Soft delete + Audit interceptor, giờ UTC, chống IDOR/mass assignment.</li>
+        <li><strong>Frontend React strict (<code>AGENTS.md:410-508</code>):</strong> Không dùng <code>any</code>, axios interceptor tập trung tại <code>lib/http.ts</code>, TanStack Query quản lý server state, RHF + Zod cho form, luôn đủ 3 trạng thái loading/error/empty.</li>
+      </ul>
+
+      <h2 id="gia-dinh-nghiep-vu">Các giả định nghiệp vụ cần xác nhận</h2>
+      <div class="hop-ghi">
+        <p><strong>Lưu ý phân biệt:</strong> Những điểm dưới đây là <em>giả định nghiệp vụ</em> đưa ra dựa trên mô tả đề tài ĐT03 (chưa có văn bản đặc tả khách hàng gốc) và được liên kết sang trang <a href="cau-hoi.html">Câu hỏi cần chốt</a>:</p>
+        <ul>
+          <li><strong>Ngưỡng hủy muộn:</strong> Giả định hủy trong vòng <strong>&lt; 2 giờ</strong> trước giờ bắt đầu slot được tính là hủy muộn (<code>LateCancel</code>).</li>
+          <li><strong>Chính sách khóa đặt lịch:</strong> Tích lũy <strong>3 lần hủy muộn</strong> kích hoạt khóa quyền đặt lịch mới trong <strong>7 ngày</strong> thông qua <code>BookingLockedUntil</code>.</li>
+          <li><strong>Hiệu lực phiếu QR:</strong> Mỗi lịch hẹn chỉ có 1 <code>CheckInToken</code> đang hoạt động tại một thời điểm, cho phép quét từ <strong>60 phút trước</strong> đến <strong>30 phút sau</strong> giờ bắt đầu khung khám.</li>
+          <li><strong>Hệ quản trị CSDL:</strong> Đề xuất <strong>PostgreSQL 16+</strong> hoặc <strong>SQL Server 2022</strong> (EF Core 10 + Testcontainers đều hỗ trợ tốt; cần chốt ở <a href="cau-hoi.html#Q-01">Q-01</a>).</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

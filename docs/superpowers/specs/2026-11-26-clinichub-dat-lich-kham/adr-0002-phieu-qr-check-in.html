@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ADR-0002 · Phiếu QR check-in · ClinicHub</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">ADR-0002 · Bảo mật &amp; Check-in</div>
+        <h1>Phiếu QR check-in dùng Opaque Token + HMAC-SHA256</h1>
+        <p class="dau-trang__phu">Quyết định định dạng token, cách lưu trữ và quy tắc xác thực một lần cho phiếu QR của Vai trò 4.</p>
+      </header>
+
+      <h2 id="boi-canh">Bối cảnh</h2>
+      <p>Khi bệnh nhân đặt lịch thành công, hệ thống cấp phiếu QR để lễ tân quét khi bệnh nhân đến phòng khám. Nếu mã QR chỉ chứa <code>AppointmentId</code> hoặc <code>AppointmentCode</code> dạng văn bản thuần, kẻ xấu có thể đoán/quét giả mạo check-in hộ; nếu dùng JWT dài, mã QR quá dày đặc và khó thu hồi ngay lập tức khi bệnh nhân hủy hoặc đổi lịch.</p>
+
+      <h2 id="quyet-dinh">Quyết định (26/11/2026)</h2>
+      <div class="the">
+        <ol class="buoc">
+          <li><strong>Định dạng payload trong QR:</strong> Chuỗi gọn dạng <code>CH1:&lt;32-byte-base64url-random-token&gt;</code> (tổng ~47 ký tự), không chứa thông tin cá nhân (PII) hay <code>AppointmentId</code>.</li>
+          <li><strong>Lưu trữ an toàn:</strong> Chỉ lưu <code>TokenHash = HMAC-SHA256(SecretKey, RawToken)</code> vào bảng <code>CheckInTokens</code>. Ảnh QR hoặc chuỗi <code>RawToken</code> được trả về khi bệnh nhân gọi <code>GET /api/v1/appointments/{id}/qr-ticket</code> (hoặc cấp lại token mới nếu cần, thu hồi token cũ).</li>
+          <li><strong>Cửa sổ hiệu lực &amp; dùng một lần:</strong> Khi lễ tân gọi <code>POST /api/v1/check-ins/confirm</code>, hệ thống tính hash của mã quét, đối chiếu <code>CheckInTokens</code> kèm khóa đồng thời (<code>RowVersion</code>), kiểm tra:
+            <ul>
+              <li><code>Status == Active</code> (chưa <code>Used</code>, chưa <code>Revoked</code>).</li>
+              <li><code>UtcNow</code> nằm trong khoảng <code>[SlotStartTimeUtc - 60m, SlotStartTimeUtc + 30m]</code>.</li>
+              <li><code>Appointment.Status == Confirmed</code> và phòng khám khớp quyền <code>ClinicId</code> của lễ tân.</li>
+            </ul>
+            Khi đạt hết điều kiện, đánh dấu <code>UsedAt = UtcNow</code>, <code>UsedByStaffId = CurrentUser.Id</code>, <code>Status = Used</code>, và chuyển <code>Appointment.Status = CheckedIn</code> trong cùng transaction.
+          </li>
+        </ol>
+      </div>
+
+      <h2 id="he-qua">Hệ quả</h2>
+      <ul>
+        <li><strong>Tích cực:</strong> Chống quét lại lần 2 (replay attack), chống đoán mã (256-bit entropy), thu hồi tức thì khi hủy/đổi lịch, và không làm lộ thông tin bệnh nhân nếu ảnh QR bị chia sẻ nhầm.</li>
+        <li><strong>Đánh đổi:</strong> Secret key dùng cho HMAC-SHA256 phải lưu trong <code>User Secrets</code> (dev) hoặc biến môi trường / Key Vault (prod), tuyệt đối không commit vào repo.</li>
+      </ul>
+
+      <h2 id="phuong-an-da-loai">Phương án đã loại</h2>
+      <ul>
+        <li><strong>QR chứa trực tiếp <code>AppointmentCode</code> thuần:</strong> Dễ bị giả mạo hoặc đoán mã tuần tự.</li>
+        <li><strong>Stateless JWT trong QR:</strong> Chuỗi quá dài (QR dense khó đọc trên điện thoại màn hình nhỏ) và không tự vô hiệu hóa được khi hủy lịch mà không tra DB.</li>
+      </ul>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

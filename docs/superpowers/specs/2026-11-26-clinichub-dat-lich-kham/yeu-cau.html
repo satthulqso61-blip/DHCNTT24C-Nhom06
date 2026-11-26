@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Yêu cầu · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Phân tích · ClinicHub</div>
+        <h1>Yêu cầu nghiệp vụ và phi chức năng</h1>
+        <p class="dau-trang__phu">Làm rõ tác nhân, User Story kèm tiêu chí chấp nhận Given/When/Then theo 4 phân hệ và các ràng buộc phi chức năng.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="ket-luan-yeu-cau" data-muc="Tóm tắt phạm vi yêu cầu">Tóm tắt phạm vi yêu cầu</h3>
+        <p>ClinicHub phục vụ 4 nhóm tác nhân chính: <strong>Bệnh nhân (<code>Patient</code>)</strong>, <strong>Bác sĩ (<code>Doctor</code>)</strong>, <strong>Lễ tân (<code>Receptionist</code>)</strong> và <strong>Quản trị phòng khám (<code>ClinicAdmin</code>)</strong>. Trọng tâm nghiệp vụ là khép kín vòng đời khám bệnh: <em>Tìm bác sĩ/phòng khám → Đặt khung giờ trống → Nhận phiếu QR → Check-in tại quầy → Khám &amp; xuất hồ sơ/đơn thuốc</em>, đồng thời chống đặt trùng lịch và kiểm soát hành vi hủy muộn.</p>
+      </div>
+
+      <h2 id="vai-tro-quyen">Ma trận tác nhân và quyền hạn</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr>
+              <th>Vai trò (<code>UserRole</code>)</th>
+              <th>Quyền chính</th>
+              <th>Giới hạn bảo mật (Chống IDOR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Patient</code></td>
+              <td>Đăng ký, đăng nhập, quản lý hồ sơ cá nhân, tìm phòng khám/bác sĩ, đặt/đổi/hủy lịch, xem QR và hồ sơ khám của chính mình</td>
+              <td>Chỉ đọc/sửa <code>Appointments</code>, <code>MedicalRecords</code>, <code>CheckInTokens</code> có <code>PatientId == CurrentUser.Id</code></td>
+            </tr>
+            <tr>
+              <td><code>Doctor</code></td>
+              <td>Xem lịch làm việc, xem danh sách bệnh nhân đã check-in, tạo/chỉnh sửa/chốt (<code>Finalize</code>) hồ sơ khám &amp; đơn thuốc</td>
+              <td>Chỉ thao tác trên lịch hẹn &amp; hồ sơ mà <code>DoctorId == CurrentDoctor.Id</code>; không sửa hồ sơ sau khi đã finalize</td>
+            </tr>
+            <tr>
+              <td><code>Receptionist</code></td>
+              <td>Quét/nhập mã phiếu QR check-in, xác nhận bệnh nhân đến khám, tra cứu lịch hẹn trong ngày tại phòng khám được phân công</td>
+              <td>Không được xem nội dung lâm sàng/chẩn đoán chi tiết trong <code>MedicalRecords</code></td>
+            </tr>
+            <tr>
+              <td><code>ClinicAdmin</code></td>
+              <td>Quản lý danh mục phòng khám/chuyên khoa/bác sĩ/dịch vụ, thiết lập ca làm việc, quản lý khóa người dùng (mở khóa <code>BookingLockedUntil</code>)</td>
+              <td>Mọi thao tác thay đổi trạng thái người dùng hoặc cấu hình phòng khám đều ghi <code>AuditLogs</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="us-vai-tro-1">Vai trò 1 · Xác thực &amp; Người dùng (Phạm Minh Tân)</h2>
+
+      <h3>US-1.1 · Đăng ký, đăng nhập và làm mới phiên an toàn</h3>
+      <p><strong>Là một</strong> người dùng (Bệnh nhân/Nhân sự), <strong>tôi muốn</strong> đăng ký tài khoản bệnh nhân và đăng nhập bằng JWT + Refresh Token xoay vòng, <strong>để</strong> truy cập đúng phân hệ theo vai trò mà không bị rò rỉ phiên.</p>
+      <ul>
+        <li><strong>Given</strong> một email chưa tồn tại và mật khẩu đạt chuẩn tối thiểu 8 ký tự (chữ hoa, thường, số), <strong>When</strong> gửi <code>POST /api/v1/auth/register</code>, <strong>Then</strong> hệ thống tạo <code>Users</code> với vai trò <code>Patient</code>, băm mật khẩu bằng <code>PasswordHasher</code> chuẩn ASP.NET Core Identity và trả về thông tin cơ bản (không trả <code>PasswordHash</code>).</li>
+        <li><strong>Given</strong> Access Token hết hạn nhưng Refresh Token còn hạn và chưa bị thu hồi, <strong>When</strong> client gọi <code>POST /api/v1/auth/refresh</code>, <strong>Then</strong> token cũ bị đánh dấu thu hồi (rotation) và cặp token mới được cấp; nếu dùng lại token đã thu hồi, toàn bộ chuỗi token của người dùng bị thu hồi ngay.</li>
+      </ul>
+
+      <h3>US-1.2 · Theo dõi hủy muộn và khóa tạm quyền đặt lịch</h3>
+      <p><strong>Là một</strong> hệ thống quản trị vận hành, <strong>tôi muốn</strong> tự động đếm số lần bệnh nhân hủy lịch muộn qua <code>IncrementLateCancelCountAsync</code> và thiết lập mốc <code>BookingLockedUntil</code>, <strong>để</strong> hạn chế tình trạng giữ chỗ ảo.</p>
+      <ul>
+        <li><strong>Given</strong> bệnh nhân có <code>LateCancelCount = 2</code> và thực hiện hủy muộn lần thứ 3, <strong>When</strong> nghiệp vụ hủy gọi <code>IncrementLateCancelCountAsync</code>, <strong>Then</strong> <code>LateCancelCount</code> tăng lên <code>3</code> và <code>BookingLockedUntil</code> được đặt bằng <code>UtcNow + 7 days</code>.</li>
+        <li><strong>Given</strong> bệnh nhân đang có <code>BookingLockedUntil &gt; UtcNow</code>, <strong>When</strong> gửi yêu cầu đặt lịch mới, <strong>Then</strong> hệ thống từ chối với HTTP <code>403 Forbidden</code> (hoặc mã lỗi nghiệp vụ <code>booking.user_locked</code>) kèm thời điểm mở khóa dự kiến.</li>
+        <li><strong>Given</strong> Quản trị viên xác minh lý do bất khả kháng của bệnh nhân, <strong>When</strong> gọi <code>POST /api/v1/users/{id}/booking-lock/unlock</code> kèm lý do, <strong>Then</strong> <code>BookingLockedUntil</code> được xóa (<code>null</code>), <code>LateCancelCount</code> reset về <code>0</code> và hành động được ghi log kiểm toán.</li>
+      </ul>
+
+      <h2 id="us-vai-tro-2">Vai trò 2 · Danh mục phòng khám (Nguyễn Minh Thông)</h2>
+
+      <h3>US-2.1 · Tra cứu và lọc danh mục phòng khám, chuyên khoa, bác sĩ</h3>
+      <p><strong>Là một</strong> bệnh nhân (chưa hoặc đã đăng nhập), <strong>tôi muốn</strong> tìm kiếm phòng khám theo khu vực, lọc bác sĩ theo chuyên khoa và xem bảng giá dịch vụ, <strong>để</strong> chọn đúng nơi khám phù hợp.</p>
+      <ul>
+        <li><strong>Given</strong> danh mục có các phòng khám, chuyên khoa và bác sĩ đang hoạt động (<code>IsActive = true</code>), <strong>When</strong> gọi <code>GET /api/v1/doctors?specialtyId=...&amp;clinicId=...&amp;search=...&amp;page=1&amp;pageSize=12</code>, <strong>Then</strong> API trả về danh sách phân trang đúng cấu trúc <code>{ items, totalCount, page, pageSize }</code> và loại trừ các bản ghi đã soft-delete hoặc ngưng hoạt động.</li>
+      </ul>
+
+      <h3>US-2.2 · Quản trị phòng khám, bác sĩ và dịch vụ khám</h3>
+      <p><strong>Là một</strong> <code>ClinicAdmin</code>, <strong>tôi muốn</strong> thêm, cập nhật, bật/tắt trạng thái phòng khám, chuyên khoa, bác sĩ và dịch vụ khám, <strong>để</strong> dữ liệu hiển thị luôn chính xác.</p>
+      <ul>
+        <li><strong>Given</strong> một bác sĩ đang có lịch hẹn trạng thái <code>Confirmed</code> hoặc <code>CheckedIn</code> trong tương lai, <strong>When</strong> quản trị viên cố gắng xóa mềm hoặc vô hiệu hóa bác sĩ đó, <strong>Then</strong> hệ thống chặn với HTTP <code>409 Conflict</code> (<code>doctor.has_active_appointments</code>) và yêu cầu xử lý lịch hẹn trước.</li>
+      </ul>
+
+      <h2 id="us-vai-tro-3">Vai trò 3 · Lịch làm việc &amp; Đặt lịch (Trần Thị Kim Quyên)</h2>
+
+      <h3>US-3.1 · Thiết lập lịch làm việc và sinh khung giờ khám (<code>ScheduleSlots</code>)</h3>
+      <p><strong>Là một</strong> <code>ClinicAdmin</code> hoặc <code>Doctor</code>, <strong>tôi muốn</strong> khai báo ca làm việc theo ngày (ví dụ 08:00–12:00, thời lượng 30 phút/slot) để hệ thống sinh tự động các <code>ScheduleSlots</code>, <strong>để</strong> bệnh nhân có thể chọn giờ chính xác.</p>
+      <ul>
+        <li><strong>Given</strong> bác sĩ đã có ca làm việc trùng khoảng thời gian trong cùng ngày, <strong>When</strong> tạo ca mới chồng lấn, <strong>Then</strong> hệ thống từ chối với HTTP <code>409 Conflict</code> (<code>schedule.overlap</code>).</li>
+      </ul>
+
+      <h3>US-3.2 · Đặt lịch khám không trùng lặp (Concurrency-safe)</h3>
+      <p><strong>Là một</strong> bệnh nhân không bị khóa quyền đặt lịch, <strong>tôi muốn</strong> đặt một khung giờ trống và nhận mã lịch hẹn ngay lập tức, <strong>để</strong> chắc chắn khung giờ đó thuộc về tôi.</p>
+      <ul>
+        <li><strong>Given</strong> một <code>ScheduleSlot</code> đang ở trạng thái <code>Available</code> (<code>BookedCount &lt; Capacity</code>) và hai bệnh nhân gửi yêu cầu đặt cùng lúc, <strong>When</strong> cả hai gọi <code>POST /api/v1/appointments</code>, <strong>Then</strong> chỉ một yêu cầu thành công (HTTP <code>201 Created</code>), yêu cầu còn lại thất bại với HTTP <code>409 Conflict</code> (<code>slot.already_booked</code>) nhờ concurrency control.</li>
+        <li><strong>Given</strong> cùng một bệnh nhân đã có lịch hẹn <code>Confirmed</code> vào khung giờ trùng lặp với bác sĩ khác, <strong>When</strong> đặt thêm lịch trùng giờ, <strong>Then</strong> hệ thống từ chối với <code>409 Conflict</code> (<code>appointment.patient_time_conflict</code>).</li>
+      </ul>
+
+      <h3>US-3.3 · Đổi lịch và Hủy lịch khám</h3>
+      <p><strong>Là một</strong> bệnh nhân, <strong>tôi muốn</strong> hủy hoặc đổi sang khung giờ khác trước giờ khám, <strong>để</strong> giải phóng chỗ cho người khác khi thay đổi kế hoạch.</p>
+      <ul>
+        <li><strong>Given</strong> lịch hẹn ở trạng thái <code>Confirmed</code> và thời gian còn lại trước <code>SlotStartTimeUtc</code> lớn hơn hoặc bằng 2 giờ, <strong>When</strong> bệnh nhân hủy lịch, <strong>Then</strong> trạng thái chuyển sang <code>Cancelled</code>, slot được giải phóng (<code>Available</code>) và <strong>không</strong> gọi <code>IncrementLateCancelCountAsync</code>.</li>
+        <li><strong>Given</strong> lịch hẹn ở trạng thái <code>Confirmed</code> và thời gian còn lại trước <code>SlotStartTimeUtc</code> nhỏ hơn 2 giờ, <strong>When</strong> bệnh nhân hủy lịch, <strong>Then</strong> trạng thái chuyển sang <code>Cancelled</code>, slot được giải phóng, đồng thời gọi <code>IncrementLateCancelCountAsync</code> và cập nhật <code>BookingLockedUntil</code> nếu đạt ngưỡng 3 lần.</li>
+      </ul>
+
+      <h2 id="us-vai-tro-4">Vai trò 4 · Hồ sơ khám &amp; Phiếu QR (Trương Đang Quy)</h2>
+
+      <h3>US-4.1 · Cấp phiếu QR và Check-in tại quầy lễ tân</h3>
+      <p><strong>Là một</strong> bệnh nhân và lễ tân, <strong>tôi muốn</strong> bệnh nhân xuất trình mã QR của lịch hẹn và lễ tân quét xác nhận check-in trong một thao tác, <strong>để</strong> rút ngắn thời gian chờ và chống làm giả/dùng lại phiếu.</p>
+      <ul>
+        <li><strong>Given</strong> lịch hẹn có trạng thái <code>Confirmed</code>, <strong>When</strong> bệnh nhân mở chi tiết lịch hẹn hoặc gọi <code>GET /api/v1/appointments/{id}/qr-ticket</code>, <strong>Then</strong> hệ thống trả về mã QR chứa payload token bảo mật (hoặc tạo mới nếu chưa có) kèm thời gian hiệu lực check-in.</li>
+        <li><strong>Given</strong> lễ tân quét mã QR hợp lệ trong khung giờ cho phép (từ 60 phút trước đến 30 phút sau giờ hẹn), <strong>When</strong> gọi <code>POST /api/v1/check-ins/confirm</code>, <strong>Then</strong> <code>CheckInToken.UsedAt</code> được ghi nhận, trạng thái lịch hẹn chuyển sang <code>CheckedIn</code>. Nếu quét lại cùng mã QR lần thứ 2, hệ thống từ chối với <code>409 Conflict</code> (<code>qr.already_used</code>).</li>
+      </ul>
+
+      <h3>US-4.2 · Ghi nhận và chốt hồ sơ khám bệnh &amp; đơn thuốc</h3>
+      <p><strong>Là một</strong> bác sĩ, <strong>tôi muốn</strong> ghi chẩn đoán, hướng điều trị, kê đơn thuốc cho lịch hẹn đã <code>CheckedIn</code> và nhấn Hoàn tất (<code>Finalize</code>), <strong>để</strong> bệnh nhân xem lại lịch sử khám chính xác và không thể tự ý chỉnh sửa sau khi chốt.</p>
+      <ul>
+        <li><strong>Given</strong> lịch hẹn ở trạng thái <code>CheckedIn</code> thuộc bác sĩ đang đăng nhập, <strong>When</strong> bác sĩ lưu nháp hồ sơ (<code>POST /api/v1/medical-records</code>) và sau đó gọi <code>POST /api/v1/medical-records/{id}/finalize</code>, <strong>Then</strong> <code>MedicalRecord.IsFinalized = true</code>, <code>Appointment.Status</code> chuyển sang <code>Completed</code>, và mọi yêu cầu chỉnh sửa hồ sơ sau đó đều bị từ chối với <code>409 Conflict</code> (<code>medical_record.already_finalized</code>).</li>
+      </ul>
+
+      <h2 id="phi-chuc-nang">Yêu cầu phi chức năng</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr>
+              <th>Nhóm</th>
+              <th>Mục tiêu đo lường</th>
+              <th>Biện pháp kỹ thuật</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hiệu năng</td>
+              <td>P95 truy vấn danh mục &amp; slot trống &lt; 250ms; thao tác đặt lịch &lt; 500ms</td>
+              <td>EF Core <code>AsNoTracking()</code>, projection thẳng sang DTO, composite index trên <code>ScheduleSlots(DoctorId, StartTimeUtc, Status)</code></td>
+            </tr>
+            <tr>
+              <td>Đồng thời (Concurrency)</td>
+              <td>0% double-booking khi 50 request đồng thời vào cùng 1 slot</td>
+              <td>Optimistic concurrency (<code>RowVersion</code>) + Filtered Unique Index trên DB + Transaction isolation</td>
+            </tr>
+            <tr>
+              <td>Bảo mật &amp; PII</td>
+              <td>Không rò rỉ dữ liệu bệnh án (IDOR), không lộ PII/token trong log</td>
+              <td>Policy authorization + ownership check tại Application Handler; Serilog destructuring che PII; QR lưu dưới dạng HMAC-SHA256 hash trong DB</td>
+            </tr>
+            <tr>
+              <td>Audit &amp; Truy vết</td>
+              <td>100% thao tác tạo/sửa/xóa mềm &amp; mở khóa <code>BookingLockedUntil</code> có dấu vết</td>
+              <td>EF Core <code>SaveChangesInterceptor</code> tự động điền <code>CreatedAt/By</code>, <code>UpdatedAt/By</code>; bảng <code>AuditLogs</code> cho tác vụ nhạy cảm</td>
+            </tr>
+            <tr>
+              <td>Khả dụng &amp; A11y</td>
+              <td>Frontend đạt WCAG 2.1 AA cơ bản, hỗ trợ mobile-first</td>
+              <td>Thẻ HTML ngữ nghĩa, label rõ ràng, focus ring, xử lý đủ 3 trạng thái loading/error/empty</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

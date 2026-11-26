@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Lộ trình và phân rã việc · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Triển khai · ClinicHub</div>
+        <h1>Lộ trình và phân rã công việc (4 thành viên)</h1>
+        <p class="dau-trang__phu">Kế hoạch triển khai theo lát dọc (vertical slice), thứ tự phụ thuộc và phân chia rõ theo 4 thành viên để phát triển song song.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="chien-luoc-trien-khai" data-muc="Chiến lược chia lát dọc">Chiến lược chia lát dọc</h3>
+        <p>Sau khi hoàn tất khung solution và Initial Migration dùng chung ở <strong>M0</strong>, 4 thành viên tách nhánh <code>feature/*</code> từ <code>develop</code>, phát triển trọn vẹn Backend (Domain → Application → Infrastructure → WebApi → Tests) + Frontend (<code>features/*</code>) cho phân hệ của mình.</p>
+      </div>
+
+      <h2 id="cac-moc-lo-trinh">Các mốc triển khai (Milestones)</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Mốc</th><th>Mục tiêu chính</th><th>Phụ thuộc</th><th>Ước lượng</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>M0 · Nền tảng</strong></td>
+              <td>Khởi tạo .NET 10 Solution (<code>Domain</code>, <code>Application</code>, <code>Infrastructure</code>, <code>WebApi</code>, 4 project test + ArchTest), 6 Pipeline Behaviors, ProblemDetails middleware, EF Core Initial Migration, Frontend Vite + Tailwind + <code>lib/http.ts</code> + Router + Auth context khung.</td>
+              <td>Spec được duyệt</td>
+              <td>2 ngày</td>
+            </tr>
+            <tr>
+              <td><strong>M1 · Auth &amp; Danh mục</strong></td>
+              <td>Vai trò 1 hoàn thành Register/Login/Refresh/Profile + contract <code>IUserBookingPenaltyService.IncrementLateCancelCountAsync</code>. Vai trò 2 hoàn thành CRUD + Tìm kiếm Clinics, Specialties, Doctors, MedicalServices (kèm Seed data dev).</td>
+              <td>M0</td>
+              <td>4 ngày (song song)</td>
+            </tr>
+            <tr>
+              <td><strong>M2 · Lịch &amp; Đặt lịch</strong></td>
+              <td>Vai trò 3 hoàn thành tạo ca &amp; sinh <code>ScheduleSlots</code>, đặt lịch chống double-booking (<code>RowVersion</code> + Unique Index), đổi lịch, hủy lịch tích hợp <code>IncrementLateCancelCountAsync</code> và kiểm tra <code>BookingLockedUntil</code>.</td>
+              <td>M1 (cần <code>Doctors</code>, <code>MedicalServices</code>, <code>IUserBookingPenaltyService</code>)</td>
+              <td>5 ngày</td>
+            </tr>
+            <tr>
+              <td><strong>M3 · QR &amp; Hồ sơ khám</strong></td>
+              <td>Vai trò 4 hoàn thành sinh/xác thực <code>CheckInTokens</code> (1 lần), màn hình Lễ tân quét QR, màn hình Bác sĩ ghi/chốt <code>MedicalRecords</code> &amp; <code>Prescriptions</code>, trang Bệnh nhân xem lại bệnh án; BackgroundService <code>NoShow</code>.</td>
+              <td>M2 (cần <code>Appointments</code> ở trạng thái <code>Confirmed</code>)</td>
+              <td>5 ngày</td>
+            </tr>
+            <tr>
+              <td><strong>M4 · Tích hợp &amp; Cổng chất lượng</strong></td>
+              <td>Tích hợp chéo 4 phân hệ, test concurrency đa luồng (Testcontainers), Playwright E2E cho luồng end-to-end (Đặt lịch → QR Check-in → Khám → Finalize; Hủy muộn 3 lần → Khóa → Admin mở khóa), chạy xanh toàn bộ cổng chất lượng mục 26.</td>
+              <td>M1, M2, M3</td>
+              <td>3 ngày</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="phan-ra-4-thanh-vien">Bảng phân rã việc chi tiết theo thành viên</h2>
+
+      <h3>1. Phạm Minh Tân — Vai trò 1: Xác thực &amp; Người dùng</h3>
+      <ul>
+        <li><strong>Backend:</strong> Entities <code>User</code>, <code>PatientProfile</code>, <code>RefreshToken</code>; Commands/Queries <code>RegisterCommand</code>, <code>LoginCommand</code>, <code>RefreshTokenCommand</code>, <code>LogoutCommand</code>, <code>UpdateProfileCommand</code>, <code>UnlockBookingCommand</code>; hiện thực <code>IUserBookingPenaltyService.IncrementLateCancelCountAsync</code>.</li>
+        <li><strong>Frontend:</strong> <code>features/auth/</code> (Login, Register, Axios refresh queue), <code>features/users/</code> (Profile, hiển thị cảnh báo <code>LateCancelCount</code> &amp; <code>BookingLockedUntil</code>, trang Admin quản lý &amp; mở khóa người dùng).</li>
+        <li><strong>Test:</strong> Unit test quy tắc <code>User.IncrementLateCancelCount</code> (reset sau 30 ngày, khóa 7 ngày ở lần 3); Integration test rotation &amp; reuse detection của RefreshToken.</li>
+      </ul>
+
+      <h3>2. Nguyễn Minh Thông — Vai trò 2: Danh mục phòng khám</h3>
+      <ul>
+        <li><strong>Backend:</strong> Entities <code>Clinic</code>, <code>Specialty</code>, <code>Doctor</code>, <code>MedicalService</code>; CRUD &amp; Search queries với <code>AsNoTracking()</code>, chặn xóa mềm khi còn lịch hẹn active; Seed dữ liệu mẫu dev.</li>
+        <li><strong>Frontend:</strong> <code>features/clinics/</code> (Trang tìm kiếm phòng khám/chuyên khoa/bác sĩ, trang chi tiết bác sĩ + dịch vụ + giá, trang Admin quản trị danh mục).</li>
+        <li><strong>Test:</strong> Validator tests (độ dài, giá <code>&gt;= 0</code>, thời lượng slot hợp lệ); Integration test bộ lọc kết hợp và phân trang.</li>
+      </ul>
+
+      <h3>3. Trần Thị Kim Quyên — Vai trò 3: Lịch làm việc &amp; Đặt lịch</h3>
+      <ul>
+        <li><strong>Backend:</strong> Entities <code>DoctorSchedule</code>, <code>ScheduleSlot</code>, <code>Appointment</code>; sinh slot từ ca làm việc, chặn chồng lấn ca; <code>CreateAppointmentCommand</code> (kiểm <code>BookingLockedUntil</code>, <code>Idempotency-Key</code>, <code>RowVersion</code>), <code>RescheduleAppointmentCommand</code>, <code>CancelAppointmentCommand</code> (gọi <code>IncrementLateCancelCountAsync</code> khi hủy muộn).</li>
+        <li><strong>Frontend:</strong> <code>features/schedules/</code> (Bác sĩ/Admin tạo ca, xem/khóa slot), <code>features/appointments/</code> (Chọn ngày/slot trống, form đặt lịch, danh sách lịch hẹn, modal cảnh báo hủy muộn &amp; đổi lịch).</li>
+        <li><strong>Test:</strong> Integration test concurrency 10 luồng song song vào 1 slot; test hủy muộn kích hoạt khóa đặt lịch.</li>
+      </ul>
+
+      <h3>4. Trương Đang Quy — Vai trò 4: Hồ sơ khám &amp; Phiếu QR</h3>
+      <ul>
+        <li><strong>Backend:</strong> Entities <code>CheckInToken</code>, <code>MedicalRecord</code>, <code>Prescription</code>; <code>GetOrCreateQrTicketQuery</code>, <code>VerifyCheckInTokenQuery</code>, <code>ConfirmCheckInCommand</code> (HMAC-SHA256 + <code>UsedAt</code>), <code>UpsertMedicalRecordCommand</code>, <code>FinalizeMedicalRecordCommand</code>, <code>GetMyMedicalRecordsQuery</code>; <code>NoShow</code> background worker.</li>
+        <li><strong>Frontend:</strong> <code>features/check-in/</code> (Vé QR mobile cho bệnh nhân, màn hình quét/nhập QR cho Lễ tân), <code>features/medical-records/</code> (Form khám &amp; kê đơn của Bác sĩ + nút Finalize, trang Lịch sử bệnh án của Bệnh nhân).</li>
+        <li><strong>Test:</strong> Test chống quét lại QR lần 2 (<code>409</code>); test bất biến hồ sơ sau khi <code>IsFinalized = true</code>; test IDOR bệnh nhân A không xem được bệnh án bệnh nhân B.</li>
+      </ul>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

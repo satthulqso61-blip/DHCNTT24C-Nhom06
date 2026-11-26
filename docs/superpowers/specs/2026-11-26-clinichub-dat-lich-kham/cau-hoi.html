@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Câu hỏi cần chốt · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Triển khai · ClinicHub</div>
+        <h1>Câu hỏi cần chốt trước khi lập trình</h1>
+        <p class="dau-trang__phu">Các giả định và lựa chọn mở cần người dùng xác nhận; nếu không có phản hồi khác, nhóm sẽ triển khai theo đề xuất mặc định.</p>
+      </header>
+
+      <div class="hop-ghi">
+        <strong>Quy ước xử lý:</strong> Các câu hỏi bên dưới đánh dấu rõ hạng mục bị chặn. Khi người dùng duyệt bộ spec này mà không điều chỉnh các mục Q-01 đến Q-06, các <strong>đề xuất mặc định</strong> sẽ được coi là chốt chính thức.
+      </div>
+
+      <h2 id="danh-sach-cau-hoi">Danh sách câu hỏi mở</h2>
+
+      <div class="hoi" id="Q-01" data-muc="Q-01 · Hệ quản trị CSDL">
+        <p><span class="hoi__ma">Q-01</span><strong>Chọn hệ quản trị CSDL chính: PostgreSQL 16 hay SQL Server 2022?</strong></p>
+        <ul>
+          <li><strong>Chặn việc:</strong> Tạo <code>Infrastructure</code> DbContext, cấu hình Filtered Unique Index, kiểu <code>RowVersion</code>/<code>xmin</code> và Testcontainers trong M0.</li>
+          <li><strong>Đề xuất mặc định:</strong> <strong>PostgreSQL 16</strong> (nhẹ khi chạy Docker/Testcontainers trên cả Windows/macOS/Linux, hỗ trợ native <code>timestamptz</code> và partial index <code>WHERE</code> rất sạch).</li>
+        </ul>
+      </div>
+
+      <div class="hoi" id="Q-02" data-muc="Q-02 · Ngưỡng hủy muộn &amp; thời hạn khóa">
+        <p><span class="hoi__ma">Q-02</span><strong>Ngưỡng hủy muộn và thời gian khóa <code>BookingLockedUntil</code> có cố định hay cấu hình động?</strong></p>
+        <ul>
+          <li><strong>Chặn việc:</strong> Triển khai logic <code>CancelAppointmentCommandHandler</code> và <code>IncrementLateCancelCountAsync</code> ở M2.</li>
+          <li><strong>Đề xuất mặc định:</strong> Tham số hóa qua <code>IOptions&lt;BookingPolicyOptions&gt;</code> trong <code>appsettings.json</code> với giá trị mặc định: hủy muộn <strong>&lt; 2 giờ</strong> trước slot, ngưỡng khóa <strong>3 lần</strong> trong <strong>30 ngày</strong>, thời gian khóa <strong>7 ngày</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="hoi" id="Q-03" data-muc="Q-03 · Lưu Refresh Token phía Frontend">
+        <p><span class="hoi__ma">Q-03</span><strong>Cơ chế lưu Refresh Token trên trình duyệt: HttpOnly Cookie hay In-memory / SessionStorage?</strong></p>
+        <ul>
+          <li><strong>Chặn việc:</strong> Thiết kế endpoint <code>/api/v1/auth/login</code>, <code>/refresh</code> và interceptor tại <code>lib/http.ts</code> (M1).</li>
+          <li><strong>Đề xuất mặc định:</strong> Trả <code>RefreshToken</code> qua <strong><code>HttpOnly; Secure; SameSite=Strict</code> Cookie</strong> (kèm Access Token giữ trong bộ nhớ React, không lưu vào <code>localStorage</code>) theo đúng ưu tiên bảo mật mục 18 của <code>AGENTS.md</code>.</li>
+        </ul>
+      </div>
+
+      <div class="hoi" id="Q-04" data-muc="Q-04 · Giới hạn số lần đổi lịch">
+        <p><span class="hoi__ma">Q-04</span><strong>Bệnh nhân được phép đổi lịch (<code>reschedule</code>) tối đa bao nhiêu lần cho một lịch hẹn?</strong></p>
+        <ul>
+          <li><strong>Chặn việc:</strong> Triển khai <code>RescheduleAppointmentCommand</code> ở M2.</li>
+          <li><strong>Đề xuất mặc định:</strong> Chỉ cho phép đổi lịch khi còn ≥ 2 giờ trước slot cũ và tối đa <strong>2 lần</strong> trên mỗi lịch hẹn để tránh lạm dụng giữ chỗ liên hoàn.</li>
+        </ul>
+      </div>
+
+      <div class="hoi" id="Q-05" data-muc="Q-05 · Cửa sổ hiệu lực Check-in QR">
+        <p><span class="hoi__ma">Q-05</span><strong>Khung thời gian hợp lệ để lễ tân quét phiếu QR check-in?</strong></p>
+        <ul>
+          <li><strong>Chặn việc:</strong> Triển khai <code>VerifyCheckInTokenQuery</code> và <code>ConfirmCheckInCommand</code> ở M3.</li>
+          <li><strong>Đề xuất mặc định:</strong> Cho phép quét từ <strong>60 phút trước</strong> đến <strong>30 phút sau</strong> thời điểm <code>SlotStartTimeUtc</code>.</li>
+        </ul>
+      </div>
+
+      <div class="hoi" id="Q-06" data-muc="Q-06 · Chuyển lịch quá hạn sang NoShow">
+        <p><span class="hoi__ma">Q-06</span><strong>Có cần BackgroundService tự động đánh dấu <code>NoShow</code> sau khi quá hạn check-in?</strong></p>
+        <ul>
+          <li><strong>Chặn việc:</strong> Thiết kế worker nền trong <code>Infrastructure</code> ở M3.</li>
+          <li><strong>Đề xuất mặc định:</strong> Có một <code>PeriodicTimer</code> BackgroundService chạy mỗi 15 phút để chuyển các lịch <code>Confirmed</code> đã quá <code>SlotStartTimeUtc + 30 phút</code> (chưa check-in) sang <code>NoShow</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

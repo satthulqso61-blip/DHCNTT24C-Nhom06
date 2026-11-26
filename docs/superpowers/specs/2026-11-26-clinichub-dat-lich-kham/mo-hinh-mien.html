@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Mô hình miền · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Phân tích · ClinicHub</div>
+        <h1>Mô hình miền (Domain Model)</h1>
+        <p class="dau-trang__phu">Định nghĩa các Aggregate Root, Entity, Value Object, Domain Event, quy tắc bất biến và sơ đồ chuyển trạng thái.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="ket-luan-mien" data-muc="Nguyên tắc mô hình hóa">Nguyên tắc mô hình hóa</h3>
+        <p>Tầng <code>Domain</code> là C# thuần (không EF Core, không MediatR, không DataAnnotations). Mọi thay đổi trạng thái đi qua phương thức nghiệp vụ tường minh trên Aggregate Root (ví dụ: <code>appointment.Cancel(...)</code>, <code>slot.Reserve()</code>, <code>user.IncrementLateCancelCount(...)</code>), không dùng setter public tự do.</p>
+      </div>
+
+      <h2 id="aggregates">Các Aggregate Root và ranh giới giao dịch</h2>
+      <p>Tham chiếu giữa các Aggregate chỉ giữ qua <strong>Id</strong> (<code>Guid</code>), không giữ navigation object xuyên Aggregate ở tầng Domain để bảo đảm ranh giới giao dịch rõ ràng.</p>
+
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr>
+              <th>Aggregate Root</th>
+              <th>Entity / Value Object bên trong</th>
+              <th>Vai trò sở hữu</th>
+              <th>Bất biến cốt lõi (Invariants)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>User</code></td>
+              <td><code>PatientProfile</code> (Entity), <code>RefreshToken</code> (Entity), <code>Email</code> (VO), <code>PhoneNumber</code> (VO)</td>
+              <td>Vai trò 1 (Phạm Minh Tân)</td>
+              <td>Email duy nhất; <code>LateCancelCount &gt;= 0</code>; khi <code>BookingLockedUntil &gt; utcNow</code> thì <code>CanBook(utcNow) == false</code>.</td>
+            </tr>
+            <tr>
+              <td><code>Clinic</code></td>
+              <td><code>Address</code> (VO), <code>MedicalService</code> (Entity)</td>
+              <td>Vai trò 2 (Nguyễn Minh Thông)</td>
+              <td><code>MedicalService.Price.Amount &gt;= 0</code>; <code>DurationMinutes</code> trong [10..180]; không xóa mềm khi đang có lịch hẹn hoạt động.</td>
+            </tr>
+            <tr>
+              <td><code>Specialty</code></td>
+              <td>—</td>
+              <td>Vai trò 2 (Nguyễn Minh Thông)</td>
+              <td><code>Code</code> và <code>Name</code> duy nhất (không phân biệt hoa thường).</td>
+            </tr>
+            <tr>
+              <td><code>Doctor</code></td>
+              <td>— (liên kết <code>UserId</code>, <code>ClinicId</code>, <code>SpecialtyId</code>)</td>
+              <td>Vai trò 2 (Nguyễn Minh Thông)</td>
+              <td><code>LicenseNumber</code> duy nhất; phải gắn với một <code>Clinic</code> và <code>Specialty</code> đang hoạt động.</td>
+            </tr>
+            <tr>
+              <td><code>DoctorSchedule</code></td>
+              <td><code>ScheduleSlot</code> (Entity), <code>TimeRange</code> (VO)</td>
+              <td>Vai trò 3 (Trần Thị Kim Quyên)</td>
+              <td>Các <code>DoctorSchedule</code> của cùng bác sĩ trong cùng ngày không chồng lấn giờ; <code>Slot.BookedCount</code> nằm trong <code>[0..Capacity]</code>.</td>
+            </tr>
+            <tr>
+              <td><code>Appointment</code></td>
+              <td>— (liên kết <code>PatientId</code>, <code>DoctorId</code>, <code>ScheduleSlotId</code>, <code>MedicalServiceId</code>)</td>
+              <td>Vai trò 3 (Trần Thị Kim Quyên)</td>
+              <td><code>AppointmentCode</code> duy nhất; một slot có <code>Capacity = 1</code> chỉ có tối đa 1 lịch hẹn ở trạng thái đang giữ chỗ (<code>Confirmed</code> / <code>CheckedIn</code>).</td>
+            </tr>
+            <tr>
+              <td><code>CheckInToken</code></td>
+              <td>— (liên kết <code>AppointmentId</code>)</td>
+              <td>Vai trò 4 (Trương Đang Quy)</td>
+              <td>Chỉ dùng một lần (<code>UsedAt == null</code> khi đang active); chỉ phát hành cho lịch hẹn <code>Confirmed</code>; hết hạn sau <code>SlotEndTimeUtc</code>.</td>
+            </tr>
+            <tr>
+              <td><code>MedicalRecord</code></td>
+              <td><code>PrescriptionItem</code> (Entity)</td>
+              <td>Vai trò 4 (Trương Đang Quy)</td>
+              <td>Mỗi lịch hẹn <code>CheckedIn</code>/<code>Completed</code> có tối đa 1 <code>MedicalRecord</code>; khi <code>IsFinalized == true</code> thì bất biến hoàn toàn (read-only).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="so-do-trang-thai-appointment">Sơ đồ trạng thái Appointment</h2>
+      <p>Vòng đời của <code>Appointment</code> là trục xương sống nối Vai trò 3 (Đặt lịch) và Vai trò 4 (QR Check-in &amp; Hồ sơ khám).</p>
+
+      <div class="so-do-boc">
+        <svg viewBox="0 0 840 280" width="840" height="280" role="img" aria-label="Sơ đồ trạng thái Appointment">
+          <defs>
+            <marker id="mui-ten" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
+            </marker>
+          </defs>
+
+          <!-- Confirmed -->
+          <rect x="30" y="95" width="150" height="58" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+          <text x="105" y="121" text-anchor="middle" font-size="13.5" font-weight="700" fill="currentColor">Confirmed</text>
+          <text x="105" y="139" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.75">(Slot Reserved)</text>
+
+          <!-- CheckedIn -->
+          <rect x="310" y="95" width="150" height="58" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+          <text x="385" y="121" text-anchor="middle" font-size="13.5" font-weight="700" fill="currentColor">CheckedIn</text>
+          <text x="385" y="139" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.75">(QR Verified)</text>
+
+          <!-- Completed -->
+          <rect x="595" y="95" width="180" height="58" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+          <text x="685" y="121" text-anchor="middle" font-size="13.5" font-weight="700" fill="currentColor">Completed</text>
+          <text x="685" y="139" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.75">(Record Finalized)</text>
+
+          <!-- Cancelled -->
+          <rect x="30" y="210" width="190" height="54" rx="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 3"/>
+          <text x="125" y="234" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Cancelled</text>
+          <text x="125" y="251" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.75">(Release Slot ± LateCancel)</text>
+
+          <!-- NoShow -->
+          <rect x="310" y="210" width="170" height="54" rx="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 3"/>
+          <text x="395" y="234" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">NoShow</text>
+          <text x="395" y="251" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.75">(Auto-marked after cutoff)</text>
+
+          <!-- Transitions -->
+          <line x1="180" y1="124" x2="306" y2="124" stroke="currentColor" stroke-width="1.6" marker-end="url(#mui-ten)"/>
+          <text x="243" y="115" text-anchor="middle" font-size="11" fill="currentColor">Quét QR hợp lệ</text>
+
+          <line x1="460" y1="124" x2="591" y2="124" stroke="currentColor" stroke-width="1.6" marker-end="url(#mui-ten)"/>
+          <text x="525" y="115" text-anchor="middle" font-size="11" fill="currentColor">Finalize Record</text>
+
+          <line x1="105" y1="153" x2="105" y2="206" stroke="currentColor" stroke-width="1.6" marker-end="url(#mui-ten)"/>
+          <text x="113" y="185" font-size="11" fill="currentColor">Cancel()</text>
+
+          <path d="M 160 153 L 340 206" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#mui-ten)"/>
+          <text x="278" y="176" font-size="11" fill="currentColor">Quá hạn check-in</text>
+
+          <!-- Initial -->
+          <circle cx="105" cy="30" r="8" fill="currentColor"/>
+          <line x1="105" y1="38" x2="105" y2="91" stroke="currentColor" stroke-width="1.6" marker-end="url(#mui-ten)"/>
+          <text x="115" y="68" font-size="11" fill="currentColor">CreateAppointment</text>
+        </svg>
+      </div>
+
+      <h2 id="quy-tac-huy-muon">Quy tắc hủy muộn và cơ chế khóa đặt lịch</h2>
+      <p>Nghiệp vụ liên thông giữa <strong>Vai trò 3 (Hủy lịch)</strong> và <strong>Vai trò 1 (Người dùng)</strong>:</p>
+      <ol class="buoc">
+        <li>Khi <code>CancelAppointmentCommandHandler</code> xử lý hủy lịch hợp lệ (trạng thái hiện tại là <code>Confirmed</code>), handler kiểm tra điều kiện hủy muộn: <code>(slotStartTimeUtc - clock.UtcNow) &lt; TimeSpan.FromHours(2)</code>.</li>
+        <li>Nếu là hủy muộn, <code>Appointment</code> phát sinh Domain Event <code>AppointmentLateCancelledDomainEvent(PatientId, AppointmentId, CancelledAtUtc)</code> (hoặc gọi qua contract <code>IUserPenaltyService.IncrementLateCancelCountAsync(patientId, utcNow, cancellationToken)</code> trong cùng transaction).</li>
+        <li>Trong <code>User</code> Aggregate, phương thức <code>IncrementLateCancelCount(DateTimeOffset utcNow, int threshold = 3, int lockDays = 7)</code>:
+          <ul>
+            <li>Nếu lần hủy muộn trước đó (<code>LastLateCancelAt</code>) đã quá 30 ngày thì reset bộ đếm về <code>1</code>; ngược lại tăng <code>LateCancelCount += 1</code>.</li>
+            <li>Cập nhật <code>LastLateCancelAt = utcNow</code>.</li>
+            <li>Nếu <code>LateCancelCount &gt;= threshold</code>, đặt <code>BookingLockedUntil = utcNow.AddDays(lockDays)</code>.</li>
+          </ul>
+        </li>
+      </ol>
+
+      <h2 id="so-do-trang-thai-phu">Trạng thái ScheduleSlot, CheckInToken và MedicalRecord</h2>
+      <div class="luoi-diem">
+        <div class="diem">
+          <div class="diem__ten">ScheduleSlotStatus</div>
+          <div class="diem__mo"><code>Available</code> → <code>Reserved</code> (khi đặt lịch) → <code>Available</code> (khi hủy) hoặc <code>Blocked</code> (bác sĩ/admin khóa ca).</div>
+          <div class="diem__gia">Chặn sửa trực tiếp nếu đang có Appointment</div>
+        </div>
+        <div class="diem">
+          <div class="diem__ten">CheckInTokenStatus</div>
+          <div class="diem__mo"><code>Active</code> → <code>Used</code> (khi quét check-in thành công) | <code>Revoked</code> (khi hủy/đổi lịch) | <code>Expired</code> (quá hạn slot).</div>
+          <div class="diem__gia">Dùng một lần duy nhất (Idempotent reject)</div>
+        </div>
+        <div class="diem">
+          <div class="diem__ten">MedicalRecord Lifecycle</div>
+          <div class="diem__mo"><code>Draft</code> (<code>IsFinalized = false</code>, bác sĩ lưu nháp) → <code>Finalized</code> (<code>IsFinalized = true</code>, khóa vĩnh viễn).</div>
+          <div class="diem__gia">Tự động chuyển Appointment → Completed</div>
+        </div>
+      </div>
+
+      <h2 id="domain-events">Danh sách Domain Events chính</h2>
+      <ul>
+        <li><code>AppointmentConfirmedDomainEvent</code>: kích hoạt sinh <code>CheckInToken</code> ban đầu (hoặc ghi log thông báo).</li>
+        <li><code>AppointmentCancelledDomainEvent</code>: chứa cờ <code>IsLateCancel</code>; giải phóng <code>ScheduleSlot</code>, thu hồi <code>CheckInToken</code> đang active, và gọi <code>IncrementLateCancelCountAsync</code> nếu <code>IsLateCancel == true</code>.</li>
+        <li><code>AppointmentCheckedInDomainEvent</code>: ghi dấu thời điểm vào phòng chờ cho màn hình hàng đợi của bác sĩ.</li>
+        <li><code>MedicalRecordFinalizedDomainEvent</code>: chuyển trạng thái <code>Appointment</code> tương ứng sang <code>Completed</code>.</li>
+      </ul>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

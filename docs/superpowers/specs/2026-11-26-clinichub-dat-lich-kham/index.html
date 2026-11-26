@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tổng quan · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Spec · ĐT03 · ClinicHub</div>
+        <h1>Tổng quan hệ thống đặt lịch khám bệnh ClinicHub</h1>
+        <p class="dau-trang__phu">Đặc tả phân tích và thiết kế kiến trúc hệ thống ClinicHub (.NET 10 + React TypeScript) cho nhóm 4 thành viên trước khi lập trình.</p>
+        <div class="dau-trang__meta">
+          <div><strong>Cập nhật</strong>26/11/2026</div>
+          <div><strong>Repo / hệ thống</strong><code>e:\BTL-PTPMHDT</code> (khởi tạo mới)</div>
+          <div><strong>Trạng thái</strong>Chỉ có spec, chưa viết code</div>
+          <div><strong>Lịch sử quyết định</strong>26/11/2026: Chốt cấu trúc Clean Architecture + CQRS + 3 ADR nền</div>
+        </div>
+      </header>
+
+      <div class="the the--canh-bao">
+        <h3 id="ket-luan-nhanh" data-muc="Kết luận nhanh">Kết luận nhanh</h3>
+        <ul>
+          <li><strong>Vấn đề cần giải quyết:</strong> Xây dựng nền tảng đặt lịch khám đa phòng khám <strong>ClinicHub</strong> đảm bảo không đặt trùng khung giờ (double-booking), kiểm soát hủy lịch muộn bằng cơ chế tự động tăng bộ đếm (<code>IncrementLateCancelCountAsync</code>) và khóa tạm quyền đặt lịch (<code>BookingLockedUntil</code>), check-in tại quầy bằng phiếu QR dùng một lần, và lưu trữ hồ sơ khám bệnh an toàn theo phân quyền.</li>
+          <li><strong>Hướng chốt kiến trúc:</strong> Backend <strong>.NET 10 Web API</strong> theo Clean Architecture + CQRS (MediatR, FluentValidation, EF Core 10, RFC 9457 ProblemDetails); Frontend <strong>React + TypeScript strict + Vite + Tailwind CSS + TanStack Query + React Hook Form/Zod</strong>. 100% tên bảng, cột DB, endpoint API và symbol code dùng <strong>tiếng Anh chuẩn</strong>.</li>
+          <li><strong>Ngoài phạm vi giai đoạn 1:</strong> Thanh toán trực tuyến qua cổng ngân hàng/ví điện tử, tích hợp BHYT quốc gia, video call khám từ xa (telemedicine), và thông báo SMS/Zalo trả phí (chỉ dừng ở mức in-app notification / mock email log).</li>
+        </ul>
+      </div>
+
+      <h2 id="phan-cong-nhom">Phân công 4 thành viên và phạm vi sở hữu</h2>
+      <p>Hệ thống được chia thành 4 lát dọc (bounded feature modules) có ranh giới dữ liệu và hợp đồng API rõ ràng để 4 thành viên phát triển song song mà không xung đột code.</p>
+
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr>
+              <th>Vai trò</th>
+              <th>Thành viên</th>
+              <th>Phân hệ sở hữu</th>
+              <th>Thực thể &amp; API cốt lõi (tiếng Anh)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Vai trò 1</strong></td>
+              <td>Phạm Minh Tân</td>
+              <td>Xác thực &amp; Người dùng</td>
+              <td><code>Users</code>, <code>RefreshTokens</code>, <code>PatientProfiles</code>; <code>BookingLockedUntil</code>, <code>LateCancelCount</code>, <code>IncrementLateCancelCountAsync</code>; <code>/api/v1/auth/*</code>, <code>/api/v1/users/*</code></td>
+            </tr>
+            <tr>
+              <td><strong>Vai trò 2</strong></td>
+              <td>Nguyễn Minh Thông</td>
+              <td>Danh mục phòng khám</td>
+              <td><code>Clinics</code>, <code>Specialties</code>, <code>Doctors</code>, <code>MedicalServices</code>; <code>/api/v1/clinics/*</code>, <code>/api/v1/specialties/*</code>, <code>/api/v1/doctors/*</code>, <code>/api/v1/services/*</code></td>
+            </tr>
+            <tr>
+              <td><strong>Vai trò 3</strong></td>
+              <td>Trần Thị Kim Quyên</td>
+              <td>Lịch làm việc &amp; Đặt lịch</td>
+              <td><code>DoctorSchedules</code>, <code>ScheduleSlots</code>, <code>Appointments</code>; <code>/api/v1/schedules/*</code>, <code>/api/v1/slots/*</code>, <code>/api/v1/appointments/*</code></td>
+            </tr>
+            <tr>
+              <td><strong>Vai trò 4</strong></td>
+              <td>Trương Đang Quy</td>
+              <td>Hồ sơ khám &amp; Phiếu QR</td>
+              <td><code>CheckInTokens</code>, <code>MedicalRecords</code>, <code>Prescriptions</code>; <code>/api/v1/appointments/{id}/qr-ticket</code>, <code>/api/v1/check-ins/*</code>, <code>/api/v1/medical-records/*</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="kien-truc-tong-the">Sơ đồ kiến trúc tổng thể</h2>
+      <p>Toàn bộ các phân hệ chia sẻ chung một Clean Architecture solution ở backend và một feature-based SPA ở frontend. Mọi giao tiếp giữa các phân hệ ở tầng Application đi qua interface hoặc Domain Event để bảo toàn tính tách biệt.</p>
+
+      <div class="so-do-boc">
+        <svg viewBox="0 0 860 320" width="860" height="320" role="img" aria-label="Kiến trúc tổng thể ClinicHub">
+          <rect x="10" y="15" width="840" height="62" rx="10" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"/>
+          <text x="30" y="42" font-size="13" font-weight="700" fill="currentColor">Frontend SPA (React + TypeScript + Vite + TanStack Query + RHF/Zod)</text>
+          <text x="30" y="62" font-size="12" fill="currentColor" opacity="0.75">features/auth · features/clinics · features/appointments · features/medical-records (gọi API qua lib/http.ts)</text>
+
+          <line x1="430" y1="77" x2="430" y2="108" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <text x="442" y="97" font-size="11.5" fill="currentColor" opacity="0.8">REST HTTPS + JWT Bearer + RFC 9457 ProblemDetails</text>
+
+          <rect x="10" y="108" width="840" height="196" rx="10" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"/>
+          <text x="26" y="130" font-size="13" font-weight="700" fill="currentColor">Backend .NET 10 Clean Architecture</text>
+
+          <rect x="26" y="142" width="190" height="145" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <text x="38" y="164" font-size="12.5" font-weight="700" fill="currentColor">WebApi</text>
+          <text x="38" y="184" font-size="11" fill="currentColor" opacity="0.8">• Controllers /api/v1/*</text>
+          <text x="38" y="202" font-size="11" fill="currentColor" opacity="0.8">• ProblemDetails Middleware</text>
+          <text x="38" y="220" font-size="11" fill="currentColor" opacity="0.8">• JWT Auth + Policies</text>
+          <text x="38" y="238" font-size="11" fill="currentColor" opacity="0.8">• Rate Limiting + OpenAPI</text>
+          <text x="38" y="256" font-size="11" fill="currentColor" opacity="0.8">• Health Checks</text>
+
+          <rect x="234" y="142" width="210" height="145" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <text x="246" y="164" font-size="12.5" font-weight="700" fill="currentColor">Application (CQRS)</text>
+          <text x="246" y="184" font-size="11" fill="currentColor" opacity="0.8">• MediatR Commands/Queries</text>
+          <text x="246" y="202" font-size="11" fill="currentColor" opacity="0.8">• FluentValidation Validators</text>
+          <text x="246" y="220" font-size="11" fill="currentColor" opacity="0.8">• 5 Pipeline Behaviors</text>
+          <text x="246" y="238" font-size="11" fill="currentColor" opacity="0.8">• IApplicationDbContext</text>
+          <text x="246" y="256" font-size="11" fill="currentColor" opacity="0.8">• Result&lt;T&gt; &amp; Domain Events</text>
+
+          <rect x="462" y="142" width="180" height="145" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <text x="474" y="164" font-size="12.5" font-weight="700" fill="currentColor">Domain (Thuần C#)</text>
+          <text x="474" y="184" font-size="11" fill="currentColor" opacity="0.8">• Aggregate Roots</text>
+          <text x="474" y="202" font-size="11" fill="currentColor" opacity="0.8">• Value Objects</text>
+          <text x="474" y="220" font-size="11" fill="currentColor" opacity="0.8">• State Machines</text>
+          <text x="474" y="238" font-size="11" fill="currentColor" opacity="0.8">• Domain Events</text>
+          <text x="474" y="256" font-size="11" fill="currentColor" opacity="0.8">• Không phụ thuộc EF/Web</text>
+
+          <rect x="660" y="142" width="174" height="145" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <text x="672" y="164" font-size="12.5" font-weight="700" fill="currentColor">Infrastructure</text>
+          <text x="672" y="184" font-size="11" fill="currentColor" opacity="0.8">• EF Core 10 DbContext</text>
+          <text x="672" y="202" font-size="11" fill="currentColor" opacity="0.8">• Audit/SoftDelete Interceptors</text>
+          <text x="672" y="220" font-size="11" fill="currentColor" opacity="0.8">• UserService (LateCancel)</text>
+          <text x="672" y="238" font-size="11" fill="currentColor" opacity="0.8">• QrTokenHasher (HMAC)</text>
+          <text x="672" y="256" font-size="11" fill="currentColor" opacity="0.8">• SQL Server / PostgreSQL</text>
+        </svg>
+      </div>
+
+      <h2 id="quy-uoc-dat-ten">Quy ước đặt tên xuyên suốt bộ Spec</h2>
+      <p>Để tránh lệch hợp đồng giữa Backend, Frontend và Database khi 4 thành viên làm việc song song:</p>
+      <ul>
+        <li><strong>100% tên bảng, cột DB, JSON field, endpoint, C# class/method/property dùng tiếng Anh chuẩn</strong> (ví dụ: <code>BookingLockedUntil</code>, <code>LateCancelCount</code>, <code>IncrementLateCancelCountAsync</code>, <code>ScheduleSlots</code>, <code>CheckInTokens</code>).</li>
+        <li><strong>Thời gian:</strong> Lưu và truyền tải ở chuẩn <strong>UTC</strong> (<code>DateTimeOffset</code> ở C#, <code>timestamptz</code>/<code>datetimeoffset</code> ở DB, ISO-8601 hậu tố <code>Z</code> ở JSON). Frontend chịu trách nhiệm hiển thị theo múi giờ phòng khám/người dùng (<code>Asia/Ho_Chi_Minh</code>).</li>
+        <li><strong>Định danh:</strong> Dùng <code>Guid</code> (UUID v7 nếu .NET 10 hỗ trợ <code>Guid.CreateVersion7()</code>) cho khóa chính kỹ thuật và mã nghiệp vụ dễ đọc như <code>AppointmentCode</code> (ví dụ: <code>APT-20261126-0042</code>).</li>
+      </ul>
+
+      <h2 id="huong-dan-doc">Thứ tự đọc bộ tài liệu</h2>
+      <ol class="buoc">
+        <li>Đọc <a href="hien-trang.html">Hiện trạng</a> và <a href="yeu-cau.html">Yêu cầu</a> để nắm rõ phạm vi thực tế của repo và các user story theo 4 vai trò.</li>
+        <li>Xem <a href="mo-hinh-mien.html">Mô hình miền</a> để thống nhất các quy tắc bất biến và sơ đồ trạng thái trước khi mở xem <a href="thiet-ke-du-lieu.html">Thiết kế dữ liệu</a> và <a href="thiet-ke-api.html">Thiết kế API</a>.</li>
+        <li>Kiểm tra <a href="cau-hoi.html">Câu hỏi cần chốt</a> (Q-01 đến Q-06) và các trang <strong>ADR</strong> để phê duyệt các quyết định mặc định trước khi chuyển sang giai đoạn code ở <a href="lo-trinh.html">Lộ trình và phân rã việc</a>.</li>
+      </ol>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

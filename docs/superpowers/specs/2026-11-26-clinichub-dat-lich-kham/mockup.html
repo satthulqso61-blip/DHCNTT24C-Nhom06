@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Mockup giao diện · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Thiết kế · ClinicHub</div>
+        <h1>Mockup giao diện theo 4 nhóm chức năng</h1>
+        <p class="dau-trang__phu">Phác họa đầy đủ từng màn hình và chi tiết nhỏ nhất (loading/error/empty, cảnh báo hủy muộn, khóa <code>BookingLockedUntil</code>, vé QR, chốt hồ sơ).</p>
+      </header>
+
+      <div class="the">
+        <h3 id="nguyen-tac-ui" data-muc="Nguyên tắc giao diện">Nguyên tắc giao diện (React + Tailwind)</h3>
+        <p>Mọi màn hình tuân thủ mobile-first, hiển thị giờ theo múi giờ phòng khám (GMT+7), vô hiệu hóa nút submit khi đang gửi yêu cầu để chống bấm đúp, và luôn có trạng thái <strong>Loading (skeleton)</strong>, <strong>Error (banner + thử lại)</strong>, <strong>Empty (hướng dẫn hành động)</strong>.</p>
+      </div>
+
+      <h2 id="nhom-1-auth">Nhóm 1: Xác thực, Hồ sơ &amp; Trạng thái khóa đặt lịch (Vai trò 1)</h2>
+      <div class="mau">
+        <div class="may">
+          <div class="may__thanh"><span>Đăng nhập / Đăng ký</span><span>Public</span></div>
+          <div class="may__hop">
+            <strong>Đăng nhập ClinicHub</strong>
+            <div class="may__o-nhap">Email: nguyen.van.a@example.com</div>
+            <div class="may__o-nhap">Mật khẩu: ••••••••••</div>
+            <div style="margin-top:8px; display:flex; gap:8px;">
+              <span class="may__nut">Đăng nhập</span>
+              <span class="may__nut may__nut--phu">Tạo tài khoản</span>
+            </div>
+          </div>
+          <div class="may__hop">
+            <small>Validation inline dưới từng ô input (Zod + Server <code>fieldErrors</code>). Nút bị khóa kèm spinner khi <code>isPending</code>.</small>
+          </div>
+        </div>
+
+        <div class="may">
+          <div class="may__thanh"><span>Hồ sơ &amp; Cảnh báo khóa</span><span>Patient</span></div>
+          <div class="may__hop">
+            <strong>Nguyễn Văn A</strong> <span class="may__nhan">Patient</span>
+            <p style="margin:6px 0 0;"><small>SĐT: 0901234567 · Ngày sinh: 14/05/1998</small></p>
+          </div>
+          <div class="may__hop" style="border-color: var(--canh-bao-vien);">
+            <strong>Cảnh báo hạn chế đặt lịch</strong>
+            <p style="margin:4px 0;"><small>Số lần hủy muộn (30 ngày): <strong>3 / 3</strong></small></p>
+            <p style="margin:0;"><small>Tạm khóa đặt lịch mới đến: <strong>03/12/2026 15:15</strong> (<code>BookingLockedUntil</code>)</small></p>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="nhom-2-catalog">Nhóm 2: Tra cứu phòng khám, chuyên khoa &amp; bác sĩ (Vai trò 2)</h2>
+      <div class="mau">
+        <div class="may may--rong">
+          <div class="may__thanh"><span>Danh mục bác sĩ &amp; dịch vụ</span><span>Public / Patient</span></div>
+          <div class="may__hop" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
+            <div class="may__o-nhap">Từ khóa: tên bác sĩ...</div>
+            <div class="may__o-nhap">Phòng khám: Tất cả cơ sở ▾</div>
+            <div class="may__o-nhap">Chuyên khoa: Nội tổng quát ▾</div>
+            <span class="may__nut">Tìm kiếm</span>
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+            <div class="may__hop">
+              <strong>BS.CKI Trần Bình</strong> <span class="may__nhan">Nội tổng quát</span>
+              <p style="margin:4px 0;"><small>Phòng khám Đa khoa Quận 1 · 12 năm KN</small></p>
+              <p style="margin:0 0 8px;"><small>Khám tổng quát (30 phút): <strong>250.000đ</strong></small></p>
+              <span class="may__nut">Xem lịch trống</span>
+            </div>
+            <div class="may__hop">
+              <strong>ThS.BS Lê Minh Châu</strong> <span class="may__nhan">Tai Mũi Họng</span>
+              <p style="margin:4px 0;"><small>Phòng khám Đa khoa Quận 3 · 8 năm KN</small></p>
+              <p style="margin:0 0 8px;"><small>Nội soi TMH (30 phút): <strong>320.000đ</strong></small></p>
+              <span class="may__nut">Xem lịch trống</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="nhom-3-booking">Nhóm 3: Chọn khung giờ, Đặt lịch, Đổi &amp; Hủy lịch (Vai trò 3)</h2>
+      <div class="mau">
+        <div class="may">
+          <div class="may__thanh"><span>Chọn khung giờ &amp; Đặt lịch</span><span>Patient</span></div>
+          <div class="may__hop">
+            <strong>Ngày khám: 27/11/2026</strong>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+              <span class="may__nut may__nut--phu">08:00 - 08:30 (Đã đặt)</span>
+              <span class="may__nut">08:30 - 09:00</span>
+              <span class="may__nut may__nut--phu">09:00 - 09:30</span>
+              <span class="may__nut may__nut--phu">09:30 - 10:00 (Khóa)</span>
+            </div>
+          </div>
+          <div class="may__hop">
+            <small>Triệu chứng (tùy chọn):</small>
+            <div class="may__o-nhap">Sốt nhẹ và ho 2 ngày...</div>
+            <div style="margin-top:8px;">
+              <span class="may__nut">Xác nhận đặt lịch</span>
+            </div>
+            <p style="margin:6px 0 0;"><small><em>Nếu bị khóa <code>BookingLockedUntil</code>: nút đặt lịch disable kèm thông báo ngày mở khóa.</em></small></p>
+          </div>
+        </div>
+
+        <div class="may">
+          <div class="may__thanh"><span>Modal Xác nhận Hủy lịch</span><span>Patient</span></div>
+          <div class="may__hop">
+            <strong>Hủy lịch hẹn #APT-20261126-0042</strong>
+            <p style="margin:6px 0;"><small>Giờ khám: <strong>26/11/2026 10:00</strong> (còn 1 giờ 15 phút)</small></p>
+            <div class="may__hop" style="border-color: var(--bo-vien);">
+              <small><strong>Cảnh báo hủy muộn:</strong> Hủy trước giờ khám dưới 2 giờ sẽ tính <strong>1 lần hủy muộn</strong> (hiện tại: 2/3). Đạt 3 lần sẽ bị tạm khóa đặt lịch 7 ngày.</small>
+            </div>
+            <div class="may__o-nhap">Lý do hủy: Có việc gia đình đột xuất</div>
+            <div style="margin-top:8px; display:flex; gap:8px;">
+              <span class="may__nut may__nut--canh-bao">Xác nhận hủy muộn</span>
+              <span class="may__nut may__nut--phu">Đổi sang giờ khác</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="nhom-4-qr-emr">Nhóm 4: Phiếu QR, Quét Check-in, Hồ sơ khám &amp; Quản trị (Vai trò 4 &amp; Admin)</h2>
+      <div class="mau">
+        <div class="may">
+          <div class="may__thanh"><span>Vé khám QR (Mobile)</span><span>Patient</span></div>
+          <div class="may__hop" style="text-align:center;">
+            <strong>#APT-20261126-0042</strong> · <span class="may__nhan">Confirmed</span>
+            <div class="may__qr">QR CODE<br>CH1:8fK9...<br>(Dùng 1 lần)</div>
+            <p style="margin:4px 0;"><small>BS.CKI Trần Bình · 27/11/2026 08:30</small></p>
+            <p style="margin:0;"><small>Hiệu lực quét: 07:30 – 09:00</small></p>
+          </div>
+        </div>
+
+        <div class="may">
+          <div class="may__thanh"><span>Quầy Lễ tân · Check-in QR</span><span>Receptionist</span></div>
+          <div class="may__hop">
+            <strong>Quét / Nhập mã QR</strong>
+            <div class="may__o-nhap">CH1:8fK9mPq2xR7vT4wZ1nL6yB...</div>
+            <div style="margin-top:8px;"><span class="may__nut">Kiểm tra mã (Verify)</span></div>
+          </div>
+          <div class="may__hop">
+            <small>Kết quả verify:</small>
+            <p style="margin:4px 0;"><strong>Nguyễn Văn A</strong> · Khám Nội tổng quát</p>
+            <p style="margin:0 0 8px;"><small>BS.CKI Trần Bình · Slot 08:30 - 09:00</small></p>
+            <span class="may__nut">Xác nhận Check-in</span>
+          </div>
+        </div>
+
+        <div class="may may--rong">
+          <div class="may__thanh"><span>Bác sĩ · Ghi Hồ sơ khám &amp; Chốt (Finalize)</span><span>Doctor</span></div>
+          <div class="may__hop" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+            <div>
+              <small>Lý do khám (ChiefComplaint)</small>
+              <div class="may__o-nhap">Ho khan, sốt nhẹ 37.8°C</div>
+              <small>Chẩn đoán (DiagnosisSummary)</small>
+              <div class="may__o-nhap">J06.9 · Viêm đường hô hấp trên cấp</div>
+            </div>
+            <div>
+              <small>Đơn thuốc (Prescriptions)</small>
+              <div class="may__o-nhap">Paracetamol 500mg · 1 viên x 3 lần/ngày · 5 ngày</div>
+              <small>Hướng điều trị &amp; Tái khám</small>
+              <div class="may__o-nhap">Uống nhiều nước, tái khám nếu sốt &gt; 3 ngày</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <span class="may__nut may__nut--phu">Lưu nháp</span>
+            <span class="may__nut">Hoàn tất &amp; Khóa hồ sơ (Finalize)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

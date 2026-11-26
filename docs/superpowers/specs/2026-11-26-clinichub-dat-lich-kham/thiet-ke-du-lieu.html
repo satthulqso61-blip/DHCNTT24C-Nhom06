@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Thiết kế dữ liệu · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Thiết kế · ClinicHub</div>
+        <h1>Thiết kế cơ sở dữ liệu (EF Core 10)</h1>
+        <p class="dau-trang__phu">Lược đồ quan hệ (ERD), đặc tả 100% bảng/cột tiếng Anh chuẩn, chỉ mục tối ưu truy vấn, concurrency token và cột audit/soft-delete.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="quy-tac-db" data-muc="Quy tắc thiết kế dữ liệu chung">Quy tắc thiết kế dữ liệu chung</h3>
+        <ul>
+          <li><strong>100% tên bảng, cột, khóa ngoại, index bằng tiếng Anh chuẩn</strong> (ví dụ: <code>BookingLockedUntil</code>, <code>LateCancelCount</code>, <code>ScheduleSlots</code>, <code>CheckInTokens</code>).</li>
+          <li><strong>Cấu hình thuần Fluent API:</strong> Mỗi entity có một lớp <code>IEntityTypeConfiguration&lt;T&gt;</code> riêng trong <code>Infrastructure/Persistence/Configurations/</code>; Domain hoàn toàn sạch attribute EF.</li>
+          <li><strong>Cột dùng chung (<code>AuditableSoftDeletableEntity</code>):</strong> <code>CreatedAt</code>, <code>CreatedBy</code>, <code>UpdatedAt</code>, <code>UpdatedBy</code>, <code>IsDeleted</code>, <code>DeletedAt</code> tự động điền qua <code>SaveChangesInterceptor</code> và áp dụng Global Query Filter <code>!e.IsDeleted</code>.</li>
+          <li><strong>Thời gian &amp; Tiền tệ:</strong> Mọi cột thời gian lưu <strong>UTC</strong> (<code>DateTimeOffset</code>); tiền tệ dùng <code>decimal(18,2)</code>.</li>
+        </ul>
+      </div>
+
+      <h2 id="erd">Sơ đồ thực thể liên kết (ERD)</h2>
+      <div class="so-do-boc">
+        <svg viewBox="0 0 880 410" width="880" height="410" role="img" aria-label="ERD ClinicHub">
+          <!-- Users & Auth -->
+          <rect x="20" y="20" width="190" height="125" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <text x="32" y="42" font-size="13" font-weight="700" fill="currentColor">Users</text>
+          <text x="32" y="62" font-size="11" fill="currentColor">PK Id (Guid)</text>
+          <text x="32" y="78" font-size="11" fill="currentColor">Email, PasswordHash, Role</text>
+          <text x="32" y="94" font-size="11" fill="currentColor">LateCancelCount (int)</text>
+          <text x="32" y="110" font-size="11" fill="currentColor">LastLateCancelAt</text>
+          <text x="32" y="126" font-size="11" font-weight="700" fill="currentColor">BookingLockedUntil</text>
+
+          <rect x="20" y="175" width="190" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <text x="32" y="197" font-size="12.5" font-weight="700" fill="currentColor">PatientProfiles</text>
+          <text x="32" y="216" font-size="11" fill="currentColor">PK/FK UserId, DateOfBirth</text>
+          <text x="32" y="232" font-size="11" fill="currentColor">Gender, EmergencyContact</text>
+
+          <rect x="20" y="275" width="190" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <text x="32" y="297" font-size="12.5" font-weight="700" fill="currentColor">RefreshTokens</text>
+          <text x="32" y="316" font-size="11" fill="currentColor">PK Id, FK UserId</text>
+          <text x="32" y="332" font-size="11" fill="currentColor">TokenHash, ExpiresAt, RevokedAt</text>
+
+          <!-- Catalog -->
+          <rect x="260" y="20" width="180" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="272" y="42" font-size="13" font-weight="700" fill="currentColor">Clinics</text>
+          <text x="272" y="62" font-size="11" fill="currentColor">PK Id, Name, City</text>
+          <text x="272" y="78" font-size="11" fill="currentColor">AddressLine, PhoneNumber</text>
+          <text x="272" y="94" font-size="11" fill="currentColor">IsActive</text>
+
+          <rect x="260" y="135" width="180" height="75" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="272" y="157" font-size="13" font-weight="700" fill="currentColor">Specialties</text>
+          <text x="272" y="177" font-size="11" fill="currentColor">PK Id, Code, Name</text>
+          <text x="272" y="193" font-size="11" fill="currentColor">IsActive</text>
+
+          <rect x="260" y="235" width="180" height="105" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <text x="272" y="257" font-size="13" font-weight="700" fill="currentColor">Doctors</text>
+          <text x="272" y="277" font-size="11" fill="currentColor">PK Id, FK UserId</text>
+          <text x="272" y="293" font-size="11" fill="currentColor">FK ClinicId, FK SpecialtyId</text>
+          <text x="272" y="309" font-size="11" fill="currentColor">LicenseNumber, Bio</text>
+          <text x="272" y="325" font-size="11" fill="currentColor">IsActive</text>
+
+          <rect x="480" y="20" width="180" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <text x="492" y="42" font-size="13" font-weight="700" fill="currentColor">MedicalServices</text>
+          <text x="492" y="62" font-size="11" fill="currentColor">PK Id, FK ClinicId, FK SpecialtyId</text>
+          <text x="492" y="78" font-size="11" fill="currentColor">Name, DurationMinutes</text>
+          <text x="492" y="94" font-size="11" fill="currentColor">PriceAmount (decimal 18,2)</text>
+
+          <!-- Schedules & Appointments -->
+          <rect x="480" y="135" width="180" height="82" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="492" y="157" font-size="12.5" font-weight="700" fill="currentColor">DoctorSchedules</text>
+          <text x="492" y="177" font-size="11" fill="currentColor">PK Id, FK DoctorId, WorkDate</text>
+          <text x="492" y="193" font-size="11" fill="currentColor">StartTimeUtc, EndTimeUtc</text>
+
+          <rect x="480" y="240" width="180" height="100" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <text x="492" y="262" font-size="12.5" font-weight="700" fill="currentColor">ScheduleSlots</text>
+          <text x="492" y="282" font-size="11" fill="currentColor">PK Id, FK DoctorScheduleId</text>
+          <text x="492" y="298" font-size="11" fill="currentColor">StartTimeUtc, EndTimeUtc</text>
+          <text x="492" y="314" font-size="11" fill="currentColor">Capacity, BookedCount, Status</text>
+          <text x="492" y="330" font-size="11" font-weight="700" fill="currentColor">RowVersion</text>
+
+          <!-- Appointments & QR & MedicalRecords -->
+          <rect x="690" y="20" width="175" height="142" rx="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <text x="702" y="42" font-size="13" font-weight="700" fill="currentColor">Appointments</text>
+          <text x="702" y="62" font-size="11" fill="currentColor">PK Id, AppointmentCode</text>
+          <text x="702" y="78" font-size="11" fill="currentColor">FK PatientId, DoctorId</text>
+          <text x="702" y="94" font-size="11" fill="currentColor">FK ClinicId, MedicalServiceId</text>
+          <text x="702" y="110" font-size="11" fill="currentColor">FK ScheduleSlotId (UX)</text>
+          <text x="702" y="126" font-size="11" fill="currentColor">Status, CancelledAt, RowVersion</text>
+          <text x="702" y="142" font-size="11" fill="currentColor">IdempotencyKey</text>
+
+          <rect x="690" y="185" width="175" height="86" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="702" y="207" font-size="12.5" font-weight="700" fill="currentColor">CheckInTokens</text>
+          <text x="702" y="227" font-size="11" fill="currentColor">PK Id, FK AppointmentId</text>
+          <text x="702" y="243" font-size="11" fill="currentColor">TokenHash, Status</text>
+          <text x="702" y="259" font-size="11" fill="currentColor">ExpiresAt, UsedAt, RowVersion</text>
+
+          <rect x="690" y="295" width="175" height="95" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <text x="702" y="317" font-size="12.5" font-weight="700" fill="currentColor">MedicalRecords</text>
+          <text x="702" y="337" font-size="11" fill="currentColor">PK Id, FK AppointmentId (UX)</text>
+          <text x="702" y="353" font-size="11" fill="currentColor">DiagnosisCode, TreatmentPlan</text>
+          <text x="702" y="369" font-size="11" fill="currentColor">IsFinalized, FinalizedAt</text>
+
+          <!-- Connector lines -->
+          <line x1="115" y1="145" x2="115" y2="175" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="210" y1="125" x2="260" y2="270" stroke="currentColor" stroke-width="1.2" opacity="0.6"/>
+          <line x1="440" y1="280" x2="480" y2="175" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="570" y1="217" x2="570" y2="240" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="660" y1="275" x2="690" y2="110" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="777" y1="162" x2="777" y2="185" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="690" y1="130" x2="675" y2="130" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="675" y1="130" x2="675" y2="335" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="675" y1="335" x2="690" y2="335" stroke="currentColor" stroke-width="1.2"/>
+        </svg>
+      </div>
+
+      <h2 id="bang-vai-tro-1">Nhóm bảng 1: Xác thực &amp; Người dùng</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Bảng</th><th>Cột chính &amp; Kiểu dữ liệu</th><th>Ràng buộc &amp; Index</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Users</code></td>
+              <td><code>Id</code> (uuid PK), <code>Email</code> (varchar 256), <code>PasswordHash</code> (varchar 512), <code>FullName</code> (nvarchar 150), <code>PhoneNumber</code> (varchar 20), <code>Role</code> (varchar 32), <code>IsActive</code> (bool), <code>LateCancelCount</code> (int, default 0), <code>LastLateCancelAt</code> (timestamptz?), <code>BookingLockedUntil</code> (timestamptz?), <code>RowVersion</code> (concurrency token), + Audit/SoftDelete</td>
+              <td>Unique Index <code>UX_Users_Email</code> (where <code>IsDeleted = 0</code>); Index trên <code>BookingLockedUntil</code></td>
+            </tr>
+            <tr>
+              <td><code>PatientProfiles</code></td>
+              <td><code>UserId</code> (uuid PK/FK → <code>Users.Id</code>), <code>DateOfBirth</code> (date?), <code>Gender</code> (varchar 16?), <code>NationalIdMasked</code> (varchar 32?), <code>Address</code> (nvarchar 300?), <code>EmergencyContactPhone</code> (varchar 20?)</td>
+              <td>Quan hệ 1-1 với <code>Users</code></td>
+            </tr>
+            <tr>
+              <td><code>RefreshTokens</code></td>
+              <td><code>Id</code> (uuid PK), <code>UserId</code> (uuid FK), <code>TokenHash</code> (varchar 128), <code>TokenFamilyId</code> (uuid), <code>ExpiresAt</code> (timestamptz), <code>RevokedAt</code> (timestamptz?), <code>ReplacedByTokenHash</code> (varchar 128?)</td>
+              <td>Unique Index trên <code>TokenHash</code>; Index <code>IX_RefreshTokens_UserId_ExpiresAt</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="bang-vai-tro-2">Nhóm bảng 2: Danh mục phòng khám</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Bảng</th><th>Cột chính &amp; Kiểu dữ liệu</th><th>Ràng buộc &amp; Index</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Clinics</code></td>
+              <td><code>Id</code> (uuid PK), <code>Code</code> (varchar 32), <code>Name</code> (nvarchar 200), <code>AddressLine</code> (nvarchar 300), <code>City</code> (nvarchar 100), <code>PhoneNumber</code> (varchar 20), <code>TimeZoneId</code> (varchar 64, default <code>Asia/Ho_Chi_Minh</code>), <code>IsActive</code> (bool)</td>
+              <td>Unique Index trên <code>Code</code>; Index trên <code>(City, IsActive)</code></td>
+            </tr>
+            <tr>
+              <td><code>Specialties</code></td>
+              <td><code>Id</code> (uuid PK), <code>Code</code> (varchar 32), <code>Name</code> (nvarchar 150), <code>Description</code> (nvarchar 500?), <code>IsActive</code> (bool)</td>
+              <td>Unique Index trên <code>Code</code> và <code>Name</code> (where <code>IsDeleted = 0</code>)</td>
+            </tr>
+            <tr>
+              <td><code>Doctors</code></td>
+              <td><code>Id</code> (uuid PK), <code>UserId</code> (uuid FK → <code>Users.Id</code>), <code>ClinicId</code> (uuid FK), <code>SpecialtyId</code> (uuid FK), <code>LicenseNumber</code> (varchar 64), <code>Title</code> (nvarchar 80), <code>YearsOfExperience</code> (int), <code>Bio</code> (nvarchar 2000?), <code>IsActive</code> (bool)</td>
+              <td>Unique Index trên <code>UserId</code> và <code>LicenseNumber</code>; Composite Index <code>(ClinicId, SpecialtyId, IsActive)</code></td>
+            </tr>
+            <tr>
+              <td><code>MedicalServices</code></td>
+              <td><code>Id</code> (uuid PK), <code>ClinicId</code> (uuid FK), <code>SpecialtyId</code> (uuid FK), <code>Name</code> (nvarchar 200), <code>DurationMinutes</code> (int), <code>PriceAmount</code> (decimal(18,2)), <code>Currency</code> (varchar 3, default <code>VND</code>), <code>IsActive</code> (bool)</td>
+              <td>Index trên <code>(ClinicId, SpecialtyId, IsActive)</code>; Check constraint <code>PriceAmount &gt;= 0</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="bang-vai-tro-3">Nhóm bảng 3: Lịch làm việc &amp; Đặt lịch</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Bảng</th><th>Cột chính &amp; Kiểu dữ liệu</th><th>Ràng buộc &amp; Index</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>DoctorSchedules</code></td>
+              <td><code>Id</code> (uuid PK), <code>DoctorId</code> (uuid FK), <code>ClinicId</code> (uuid FK), <code>WorkDate</code> (date), <code>StartTimeUtc</code> (timestamptz), <code>EndTimeUtc</code> (timestamptz), <code>SlotDurationMinutes</code> (int), <code>IsActive</code> (bool)</td>
+              <td>Index <code>IX_DoctorSchedules_DoctorId_WorkDate</code></td>
+            </tr>
+            <tr>
+              <td><code>ScheduleSlots</code></td>
+              <td><code>Id</code> (uuid PK), <code>DoctorScheduleId</code> (uuid FK), <code>DoctorId</code> (uuid FK), <code>StartTimeUtc</code> (timestamptz), <code>EndTimeUtc</code> (timestamptz), <code>Capacity</code> (int, default 1), <code>BookedCount</code> (int, default 0), <code>Status</code> (varchar 24), <code>RowVersion</code> (concurrency token)</td>
+              <td>Composite Index <code>(DoctorId, StartTimeUtc, Status)</code>; Check <code>BookedCount &gt;= 0 AND BookedCount &lt;= Capacity</code></td>
+            </tr>
+            <tr>
+              <td><code>Appointments</code></td>
+              <td><code>Id</code> (uuid PK), <code>AppointmentCode</code> (varchar 32), <code>PatientId</code> (uuid FK → <code>Users.Id</code>), <code>DoctorId</code> (uuid FK), <code>ClinicId</code> (uuid FK), <code>MedicalServiceId</code> (uuid FK), <code>ScheduleSlotId</code> (uuid FK), <code>Status</code> (varchar 24), <code>SymptomsNote</code> (nvarchar 1000?), <code>CancellationReason</code> (nvarchar 500?), <code>CancelledAt</code> (timestamptz?), <code>CancelledBy</code> (uuid?), <code>CheckedInAt</code> (timestamptz?), <code>CompletedAt</code> (timestamptz?), <code>IdempotencyKey</code> (varchar 64?), <code>RowVersion</code></td>
+              <td>Unique Index <code>UX_Appointments_Code</code>; <strong>Filtered Unique Index <code>UX_Appointments_ActiveSlot</code></strong> trên <code>(ScheduleSlotId) WHERE Status IN ('Confirmed', 'CheckedIn') AND IsDeleted = 0</code>; Unique Index trên <code>(PatientId, IdempotencyKey) WHERE IdempotencyKey IS NOT NULL</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="bang-vai-tro-4">Nhóm bảng 4: Phiếu QR, Hồ sơ khám &amp; Audit</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Bảng</th><th>Cột chính &amp; Kiểu dữ liệu</th><th>Ràng buộc &amp; Index</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>CheckInTokens</code></td>
+              <td><code>Id</code> (uuid PK), <code>AppointmentId</code> (uuid FK), <code>TokenHash</code> (varchar 128), <code>Status</code> (varchar 24), <code>ValidFrom</code> (timestamptz), <code>ExpiresAt</code> (timestamptz), <code>UsedAt</code> (timestamptz?), <code>UsedByStaffId</code> (uuid?), <code>RowVersion</code></td>
+              <td>Unique Index <code>UX_CheckInTokens_TokenHash</code>; Filtered Unique Index trên <code>AppointmentId WHERE Status = 'Active' AND IsDeleted = 0</code></td>
+            </tr>
+            <tr>
+              <td><code>MedicalRecords</code></td>
+              <td><code>Id</code> (uuid PK), <code>AppointmentId</code> (uuid FK), <code>PatientId</code> (uuid FK), <code>DoctorId</code> (uuid FK), <code>ChiefComplaint</code> (nvarchar 500), <code>ClinicalFindings</code> (nvarchar 2000?), <code>DiagnosisCode</code> (varchar 32?), <code>DiagnosisSummary</code> (nvarchar 1000), <code>TreatmentPlan</code> (nvarchar 2000), <code>DoctorNotes</code> (nvarchar 2000?), <code>FollowUpDate</code> (date?), <code>IsFinalized</code> (bool, default false), <code>FinalizedAt</code> (timestamptz?), <code>RowVersion</code></td>
+              <td>Unique Index <code>UX_MedicalRecords_AppointmentId</code> (where <code>IsDeleted = 0</code>); Index trên <code>(PatientId, CreatedAt)</code></td>
+            </tr>
+            <tr>
+              <td><code>Prescriptions</code></td>
+              <td><code>Id</code> (uuid PK), <code>MedicalRecordId</code> (uuid FK), <code>MedicationName</code> (nvarchar 200), <code>Dosage</code> (nvarchar 100), <code>Frequency</code> (nvarchar 100), <code>DurationDays</code> (int), <code>Instructions</code> (nvarchar 500?)</td>
+              <td>Index trên <code>MedicalRecordId</code></td>
+            </tr>
+            <tr>
+              <td><code>AuditLogs</code></td>
+              <td><code>Id</code> (uuid PK), <code>ActorUserId</code> (uuid?), <code>Action</code> (varchar 64), <code>EntityName</code> (varchar 64), <code>EntityId</code> (uuid), <code>MetadataJson</code> (jsonb/nvarchar(max)), <code>OccurredAt</code> (timestamptz)</td>
+              <td>Index trên <code>(EntityName, EntityId, OccurredAt)</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

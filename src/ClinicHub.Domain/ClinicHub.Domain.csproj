@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ClinicHub.Domain</RootNamespace>
+    <AssemblyName>ClinicHub.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

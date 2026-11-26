@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tiêu chí nghiệm thu · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Triển khai · ClinicHub</div>
+        <h1>Tiêu chí nghiệm thu (Acceptance Criteria)</h1>
+        <p class="dau-trang__phu">Danh sách tiêu chí kiểm chứng đúng/sai rõ ràng cho cả 4 phân hệ, bảo mật, kiểm thử tự động và cổng chất lượng.</p>
+      </header>
+
+      <div class="the">
+        <h3 id="tom-tat-nghiem-thu" data-muc="Điều kiện hoàn thành">Điều kiện hoàn thành tổng thể</h3>
+        <p>Đề tài chỉ được nghiệm thu khi đạt 100% các tiêu chí đánh số <code>AC-01</code> đến <code>AC-16</code> dưới đây và toàn bộ cổng chất lượng ở mục 26 của <code>AGENTS.md</code> xanh tuyệt đối (0 warning, 0 test fail).</p>
+      </div>
+
+      <h2 id="ac-chuc-nang">Tiêu chí theo 4 phân hệ nghiệp vụ</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Mã</th><th>Phân hệ</th><th>Tiêu chí kiểm chứng (Đúng / Sai)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>AC-01</code></td><td>Vai trò 1</td><td>Đăng ký &amp; đăng nhập trả JWT hợp lệ; mật khẩu lưu dạng băm không thể giải ngược; response không bao giờ chứa <code>PasswordHash</code>.</td></tr>
+            <tr><td><code>AC-02</code></td><td>Vai trò 1</td><td>Refresh token xoay vòng thành công; khi gửi lại một <code>RefreshToken</code> đã bị sử dụng/thu hồi, hệ thống trả <code>401</code> và thu hồi toàn bộ chuỗi token của phiên đó.</td></tr>
+            <tr><td><code>AC-03</code></td><td>Vai trò 1</td><td>Gọi <code>IncrementLateCancelCountAsync</code> 3 lần trong 30 ngày làm <code>LateCancelCount == 3</code> và gán <code>BookingLockedUntil = UtcNow + 7 days</code>.</td></tr>
+            <tr><td><code>AC-04</code></td><td>Vai trò 1</td><td><code>ClinicAdmin</code> mở khóa qua <code>/booking-lock/unlock</code> đặt <code>BookingLockedUntil = null</code>, <code>LateCancelCount = 0</code> và ghi 1 bản ghi vào <code>AuditLogs</code>.</td></tr>
+            <tr><td><code>AC-05</code></td><td>Vai trò 2</td><td>API <code>GET /api/v1/doctors</code> hỗ trợ lọc kết hợp <code>clinicId</code>, <code>specialtyId</code>, <code>search</code>, phân trang đúng <code>{ items, totalCount, page, pageSize }</code>.</td></tr>
+            <tr><td><code>AC-06</code></td><td>Vai trò 2</td><td>Không cho phép xóa mềm <code>Clinic</code> hoặc <code>Doctor</code> khi còn lịch hẹn <code>Confirmed</code>/<code>CheckedIn</code> (trả <code>409 Conflict</code>).</td></tr>
+            <tr><td><code>AC-07</code></td><td>Vai trò 3</td><td>Tạo <code>DoctorSchedule</code> tự sinh đúng số lượng <code>ScheduleSlots</code>; từ chối ca làm việc bị chồng lấn giờ với <code>409 Conflict</code>.</td></tr>
+            <tr><td><code>AC-08</code></td><td>Vai trò 3</td><td>Integration test bắn 10 request đặt lịch đồng thời vào cùng 1 <code>ScheduleSlotId</code>: đúng 1 request trả <code>201 Created</code>, 9 request trả <code>409 Conflict</code>.</td></tr>
+            <tr><td><code>AC-09</code></td><td>Vai trò 3</td><td>Người dùng có <code>BookingLockedUntil &gt; UtcNow</code> gọi đặt lịch mới bị chặn với <code>403 Forbidden</code> (<code>booking.user_locked</code>).</td></tr>
+            <tr><td><code>AC-10</code></td><td>Vai trò 3</td><td>Hủy lịch trước giờ khám &lt; 2 giờ gọi <code>IncrementLateCancelCountAsync</code> và giải phóng slot về <code>Available</code>; hủy ≥ 2 giờ không tăng bộ đếm.</td></tr>
+            <tr><td><code>AC-11</code></td><td>Vai trò 4</td><td><code>GET /api/v1/appointments/{id}/qr-ticket</code> trả payload <code>CH1:...</code>; chỉ bệnh nhân chủ sở hữu lịch hẹn mới lấy được (IDOR test trả <code>403</code>).</td></tr>
+            <tr><td><code>AC-12</code></td><td>Vai trò 4</td><td><code>POST /api/v1/check-ins/confirm</code> đánh dấu <code>UsedAt</code> và chuyển lịch sang <code>CheckedIn</code>; quét lại cùng mã QR lần 2 trả <code>409 Conflict</code> (<code>qr.already_used</code>).</td></tr>
+            <tr><td><code>AC-13</code></td><td>Vai trò 4</td><td><code>POST /api/v1/medical-records/{id}/finalize</code> chuyển lịch sang <code>Completed</code>; mọi thao tác sửa hồ sơ sau khi chốt trả <code>409 Conflict</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="ac-ky-thuat">Tiêu chí kiến trúc, kiểm thử &amp; cổng chất lượng</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr><th>Mã</th><th>Hạng mục</th><th>Tiêu chí kiểm chứng</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>AC-14</code></td><td>Kiến trúc</td><td>Architecture test (NetArchTest) xác nhận <code>Domain</code> không phụ thuộc EF Core/MediatR/WebApi; <code>Application</code> không phụ thuộc Infrastructure/WebApi.</td></tr>
+            <tr><td><code>AC-15</code></td><td>Frontend</td><td>Đủ 3 trạng thái loading/error/empty trên mọi màn hình dữ liệu; không có <code>any</code>; form dùng React Hook Form + Zod; test component/MSW và tối thiểu 2 luồng Playwright E2E xanh.</td></tr>
+            <tr><td><code>AC-16</code></td><td>Cổng chất lượng</td><td>Backend: <code>dotnet build -warnaserror</code>, <code>dotnet test</code>, <code>dotnet format --verify-no-changes</code> xanh. Frontend: <code>pnpm lint</code>, <code>pnpm typecheck</code>, <code>pnpm test</code>, <code>pnpm build</code> xanh.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

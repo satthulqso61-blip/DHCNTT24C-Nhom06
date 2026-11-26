@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ADR-0003 · Hủy muộn &amp; khóa đặt lịch · ClinicHub</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">ADR-0003 · Quy tắc nghiệp vụ liên phân hệ</div>
+        <h1>Theo dõi hủy muộn (IncrementLateCancelCountAsync) và khóa tạm đặt lịch (BookingLockedUntil)</h1>
+        <p class="dau-trang__phu">Quyết định ranh giới sở hữu và cơ chế cập nhật nhất quán giữa phân hệ Đặt lịch (Vai trò 3) và Người dùng (Vai trò 1).</p>
+      </header>
+
+      <h2 id="boi-canh">Bối cảnh</h2>
+      <p>Bệnh nhân đặt lịch rồi hủy sát giờ khám gây lãng phí khung giờ của bác sĩ và làm bệnh nhân khác không đặt được. Hệ thống cần ghi nhận số lần hủy muộn và tự động khóa quyền đặt lịch mới trong một khoảng thời gian (<code>BookingLockedUntil</code>) khi vượt ngưỡng. Tuy nhiên, bảng <code>Users</code> thuộc phạm vi Vai trò 1 (Phạm Minh Tân) trong khi hành động hủy lịch nằm ở Vai trò 3 (Trần Thị Kim Quyên).</p>
+
+      <h2 id="quyet-dinh">Quyết định (26/11/2026)</h2>
+      <div class="the">
+        <ol class="buoc">
+          <li><strong>Sở hữu dữ liệu tại <code>Users</code>:</strong> Lưu 3 cột tiếng Anh chuẩn trên bảng <code>Users</code>: <code>LateCancelCount</code> (<code>int</code>, mặc định <code>0</code>), <code>LastLateCancelAt</code> (<code>DateTimeOffset?</code>), và <code>BookingLockedUntil</code> (<code>DateTimeOffset?</code>).</li>
+          <li><strong>Hợp đồng giao tiếp liên phân hệ:</strong> Định nghĩa interface <code>IUserBookingPenaltyService</code> trong tầng <code>Application</code> với phương thức bất đồng bộ <code>Task&lt;BookingPenaltyResult&gt; IncrementLateCancelCountAsync(Guid userId, DateTimeOffset utcNow, CancellationToken cancellationToken)</code>.</li>
+          <li><strong>Thực thi trong cùng Transaction:</strong> Khi <code>CancelAppointmentCommandHandler</code> xác định là hủy muộn (<code>SlotStartTimeUtc - utcNow &lt; 2 hours</code>), handler gọi <code>IncrementLateCancelCountAsync</code> (hoặc thực thi thông qua Domain Event handler đồng bộ trong <code>TransactionBehavior</code>) để đảm bảo việc hủy lịch và tăng bộ đếm cùng thành công hoặc cùng rollback.</li>
+          <li><strong>Quy tắc tính toán chuẩn:</strong>
+            <ul>
+              <li>Nếu <code>LastLateCancelAt</code> cách <code>utcNow</code> &gt; 30 ngày, đặt lại <code>LateCancelCount = 1</code>; ngược lại tăng <code>LateCancelCount += 1</code>.</li>
+              <li>Khi <code>LateCancelCount &gt;= 3</code>, đặt <code>BookingLockedUntil = utcNow.AddDays(7)</code>.</li>
+            </ul>
+          </li>
+          <li><strong>Kiểm tra khi đặt lịch mới:</strong> <code>CreateAppointmentCommandHandler</code> kiểm tra <code>user.BookingLockedUntil.HasValue &amp;&amp; user.BookingLockedUntil &gt; clock.UtcNow</code>; nếu đúng thì trả HTTP <code>403 Forbidden</code> với mã lỗi <code>booking.user_locked</code>.</li>
+        </ol>
+      </div>
+
+      <h2 id="he-qua">Hệ quả</h2>
+      <ul>
+        <li><strong>Tích cực:</strong> Phân tách rạch ròi trách nhiệm code giữa Vai trò 1 (cung cấp <code>IncrementLateCancelCountAsync</code>, kiểm tra &amp; mở khóa <code>BookingLockedUntil</code>) và Vai trò 3 (quyết định khi nào hủy là muộn và gọi hợp đồng). Giao dịch nguyên tử, không bị mất đồng bộ giữa trạng thái lịch và số lần phạt.</li>
+        <li><strong>Đánh đổi:</strong> Không dùng background queue bất đồng bộ (eventual consistency) cho bước tăng bộ đếm, vì cần đảm bảo bệnh nhân vừa hủy muộn lần 3 không thể đặt lịch mới ngay ở giây tiếp theo.</li>
+      </ul>
+
+      <h2 id="phuong-an-da-loai">Phương án đã loại</h2>
+      <ul>
+        <li><strong>Đếm lại từ bảng <code>Appointments</code> mỗi lần đặt lịch:</strong> Bị loại vì làm chậm truy vấn đặt lịch và không giữ được trạng thái mở khóa thủ công bởi Admin (nếu Admin mở khóa sớm, đếm lại lịch sử cũ vẫn sẽ khóa lại trừ khi tạo thêm bảng ngoại lệ).</li>
+        <li><strong>Xử lý qua job nền cuối ngày:</strong> Bị loại vì tạo kẽ hở người dùng vẫn đặt tiếp được trong ngày vừa vi phạm.</li>
+      </ul>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>

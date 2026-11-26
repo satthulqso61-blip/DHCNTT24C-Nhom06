@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Rủi ro và migration · ClinicHub (ĐT03)</title>
+<link rel="stylesheet" href="_chung/style.css">
+</head>
+<body>
+<div class="khung">
+  <aside class="ben" data-khung-ben>
+    <a class="ben__ten" href="index.html">← Mục lục</a>
+  </aside>
+  <main class="noi-dung" data-khung-noi-dung>
+    <div class="trong">
+      <header class="dau-trang">
+        <div class="dau-trang__nhan">Triển khai · ClinicHub</div>
+        <h1>Rủi ro và chiến lược Migration</h1>
+        <p class="dau-trang__phu">Nhận diện rủi ro kỹ thuật/nghiệp vụ, chiến lược khởi tạo DB, và quy trình expand → migrate → contract khi thay đổi schema.</p>
+      </header>
+
+      <div class="the the--canh-bao">
+        <h3 id="nguyen-tac-migration" data-muc="Nguyên tắc an toàn DB">Nguyên tắc an toàn Migration</h3>
+        <p>Dự án khởi tạo từ đầu nên chưa có dữ liệu cũ phải chuyển đổi. Tuy nhiên khi cả 4 thành viên cùng làm việc trên nhánh chung, <strong>tuyệt đối không sửa file migration đã merge lên nhánh tích hợp</strong> và không tự chạy <code>dotnet ef database update</code> lên DB dùng chung/staging nếu chưa được duyệt.</p>
+      </div>
+
+      <h2 id="ma-tran-rui-ro">Ma trận rủi ro và biện pháp giảm thiểu</h2>
+      <div class="bang-boc">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Rủi ro</th>
+              <th>Mức độ</th>
+              <th>Biện pháp phòng ngừa &amp; xử lý</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>R-01</code></td>
+              <td>Double-booking khi đặt lịch đồng thời trên cùng <code>ScheduleSlot</code></td>
+              <td>Cao</td>
+              <td>Áp dụng <a href="adr-0001-chong-dat-trung-slot.html">ADR-0001</a>: <code>RowVersion</code> + Filtered Unique Index + test tải đồng thời với Testcontainers.</td>
+            </tr>
+            <tr>
+              <td><code>R-02</code></td>
+              <td>Lệch múi giờ khi sinh ca làm việc hoặc tính ngưỡng hủy muộn (&lt; 2h)</td>
+              <td>Cao</td>
+              <td>Lưu toàn bộ thời gian dạng UTC (<code>DateTimeOffset</code>) qua <code>TimeProvider</code>; mọi phép so sánh <code>BookingLockedUntil</code> và cửa sổ QR dùng UTC thuần.</td>
+            </tr>
+            <tr>
+              <td><code>R-03</code></td>
+              <td>Xung đột migration giữa 4 thành viên trong giai đoạn khởi tạo</td>
+              <td>Trung bình</td>
+              <td>Milestone M0 do nhóm trưởng dựng toàn bộ schema nền tảng trong 1 Initial Migration thống nhất trước khi chia nhánh feature.</td>
+            </tr>
+            <tr>
+              <td><code>R-04</code></td>
+              <td>Lộ PII bệnh án (IDOR) hoặc dùng lại QR check-in đã quét</td>
+              <td>Cao</td>
+              <td>Kiểm ownership ở Application Handler cho mọi query/command; token QR hash bằng HMAC-SHA256 và dùng 1 lần (<a href="adr-0002-phieu-qr-check-in.html">ADR-0002</a>).</td>
+            </tr>
+            <tr>
+              <td><code>R-05</code></td>
+              <td>Lạm dụng nút đặt lịch gây tạo nhiều lịch trùng từ 1 client (double-click / retry mạng)</td>
+              <td>Trung bình</td>
+              <td>Frontend disable nút khi <code>isPending</code>; Backend hỗ trợ header <code>Idempotency-Key</code> kết hợp Unique Index <code>(PatientId, IdempotencyKey)</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="chien-luoc-migration">Quy trình Migration &amp; Rollback (Expand → Migrate → Contract)</h2>
+      <p>Với mọi thay đổi phá vỡ sau khi đã có dữ liệu (ví dụ đổi cấu trúc <code>ScheduleSlots</code> hoặc thêm cột bắt buộc mới trên <code>Users</code>):</p>
+      <ol class="buoc">
+        <li><strong>Expand (Mở rộng):</strong> Thêm cột/bảng mới ở trạng thái nullable hoặc có default; code vẫn đọc/ghi tương thích cả cấu trúc cũ và mới. Kiểm tra SQL sinh ra bằng <code>dotnet ef migrations script --idempotent</code>.</li>
+        <li><strong>Migrate (Chuyển đổi dữ liệu):</strong> Chạy script backfill dữ liệu sang cấu trúc mới theo lô nhỏ; xác minh tính toàn vẹn bằng truy vấn đối chiếu.</li>
+        <li><strong>Contract (Thu gọn):</strong> Chỉ sau khi phiên bản code mới chạy ổn định mới tạo migration xóa cột/ràng buộc cũ.</li>
+        <li><strong>Rollback:</strong> Nếu triển khai lỗi ở bước Expand hoặc Migrate, chỉ cần rollback ứng dụng về phiên bản trước mà không mất dữ liệu; trường hợp cần hạ schema dùng script idempotent có kiểm tra điều kiện rollback rõ ràng.</li>
+      </ol>
+    </div>
+  </main>
+</div>
+<script src="muc-luc.js"></script>
+<script src="_chung/khung.js"></script>
+</body>
+</html>
