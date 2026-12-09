@@ -20,7 +20,7 @@ builder.Services.Configure<BookingPolicyOptions>(
     builder.Configuration.GetSection(BookingPolicyOptions.SectionName));
 
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
 
 builder.Services
     .AddControllers()
@@ -122,7 +122,10 @@ if (!app.Environment.IsProduction())
     });
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("FrontendCors");
 
 app.UseAuthentication();
@@ -137,12 +140,21 @@ if (app.Environment.IsDevelopment())
 {
     using IServiceScope scope = app.Services.CreateScope();
     ClinicHubDbContext dbContext = scope.ServiceProvider.GetRequiredService<ClinicHubDbContext>();
-    if (await dbContext.Database.CanConnectAsync())
+    ILogger<Program> startupLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    if (dbContext.Database.IsRelational())
     {
+        startupLogger.LogInformation("Using relational database provider ({Provider}). Applying EF Core migrations...", dbContext.Database.ProviderName);
         await dbContext.Database.MigrateAsync();
-        ClinicHubDbSeeder seeder = scope.ServiceProvider.GetRequiredService<ClinicHubDbSeeder>();
-        await seeder.SeedAsync();
     }
+    else
+    {
+        startupLogger.LogInformation("Using InMemory database ({DatabaseName}) for Development.", ClinicHub.Infrastructure.DependencyInjection.DevInMemoryDatabaseName);
+        await dbContext.Database.EnsureCreatedAsync();
+    }
+
+    ClinicHubDbSeeder seeder = scope.ServiceProvider.GetRequiredService<ClinicHubDbSeeder>();
+    await seeder.SeedAsync();
 }
 
 await app.RunAsync();

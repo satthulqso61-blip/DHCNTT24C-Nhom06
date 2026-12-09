@@ -52,11 +52,22 @@ public sealed class UserRepository : IUserRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            string pattern = $"%{search.Trim()}%";
-            query = query.Where(x =>
-                EF.Functions.ILike(x.FullName, pattern) ||
-                EF.Functions.ILike(x.Email, pattern) ||
-                (x.Phone != null && EF.Functions.ILike(x.Phone, pattern)));
+            string trimmedSearch = search.Trim();
+            if (_dbContext.Database.IsNpgsql())
+            {
+                string pattern = $"%{trimmedSearch}%";
+                query = query.Where(x =>
+                    EF.Functions.ILike(x.FullName, pattern) ||
+                    EF.Functions.ILike(x.Email, pattern) ||
+                    (x.Phone != null && EF.Functions.ILike(x.Phone, pattern)));
+            }
+            else
+            {
+                query = query.Where(x =>
+                    x.FullName.Contains(trimmedSearch, StringComparison.OrdinalIgnoreCase) ||
+                    x.Email.Contains(trimmedSearch, StringComparison.OrdinalIgnoreCase) ||
+                    (x.Phone != null && x.Phone.Contains(trimmedSearch, StringComparison.OrdinalIgnoreCase)));
+            }
         }
 
         int totalCount = await query.CountAsync(cancellationToken);

@@ -20,7 +20,7 @@ public sealed class UnitOfWork : IUnitOfWork
         Func<CancellationToken, Task> operation,
         CancellationToken cancellationToken = default)
     {
-        if (_dbContext.Database.CurrentTransaction is not null)
+        if (!_dbContext.Database.IsRelational() || _dbContext.Database.CurrentTransaction is not null)
         {
             await operation(cancellationToken);
             return;
