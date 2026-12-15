@@ -15,6 +15,26 @@ const AdminUsersPage = lazy(() =>
   import('@/features/users/pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
 );
 
+// Vai trò 2: Danh mục phòng khám (Nguyễn Minh Thông)
+const DoctorsPage = lazy(() =>
+  import('@/pages/DoctorsPage').then((m) => ({ default: m.DoctorsPage })),
+);
+const SpecialtiesPage = lazy(() =>
+  import('@/pages/SpecialtiesPage').then((m) => ({ default: m.SpecialtiesPage })),
+);
+const ServicesPage = lazy(() =>
+  import('@/pages/ServicesPage').then((m) => ({ default: m.ServicesPage })),
+);
+const NewsPage = lazy(() =>
+  import('@/pages/NewsPage').then((m) => ({ default: m.NewsPage })),
+);
+const AboutPage = lazy(() =>
+  import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })),
+);
+const AdminCatalogPage = lazy(() =>
+  import('@/pages/AdminCatalogPage').then((m) => ({ default: m.AdminCatalogPage })),
+);
+
 function FullScreenLoader() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -102,37 +122,17 @@ export function AppRouter() {
           <Route path="/admin/users" element={<AdminUsersRouteElement />} />
 
           {/* Vai trò 2: Danh mục phòng khám */}
+          <Route path="/doctors" element={<DoctorsPage />} />
+          <Route path="/specialties" element={<SpecialtiesPage />} />
+          <Route path="/services" element={<ServicesPage />} />
+          <Route path="/news" element={<NewsPage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route
-            path="/specialties"
+            path="/admin/catalog"
             element={
-              <PlaceholderPage
-                title="Danh mục Chuyên khoa"
-                ownerRole="Vai trò 2 · Nguyễn Minh Thông"
-                milestone="M1-M2"
-                description="Trang quản lý và tra cứu danh mục chuyên khoa đang chờ tích hợp Backend của Vai trò 2."
-              />
-            }
-          />
-          <Route
-            path="/services"
-            element={
-              <PlaceholderPage
-                title="Danh mục Dịch vụ khám"
-                ownerRole="Vai trò 2 · Nguyễn Minh Thông"
-                milestone="M1-M2"
-                description="Trang quản lý và bảng giá dịch vụ khám đang chờ tích hợp Backend của Vai trò 2."
-              />
-            }
-          />
-          <Route
-            path="/news"
-            element={
-              <PlaceholderPage
-                title="Tin tức & Cẩm nang y tế"
-                ownerRole="Vai trò 2 · Nguyễn Minh Thông"
-                milestone="M1-M2"
-                description="Khu vực hiển thị bài viết và thông báo phòng khám đang chờ hoàn thiện ở phân hệ Vai trò 2."
-              />
+              <RoleGuard allowedRoles={['ADMIN']}>
+                <AdminCatalogPage />
+              </RoleGuard>
             }
           />
 
