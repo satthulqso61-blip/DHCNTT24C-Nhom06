@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { AlertCircle, Check, Copy, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/Badge';
@@ -41,6 +41,7 @@ export function QrTicketModal({
   onClose,
   onTicketIssued,
 }: QrTicketModalProps) {
+  const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
 
   const ticketQuery = useQuery({
@@ -58,12 +59,12 @@ export function QrTicketModal({
   const reissueMutation = useMutation({
     mutationFn: () => medicalRecordsApi.reissueQrTicket(appointmentId),
     onSuccess: (ticket) => {
+      queryClient.setQueryData(['qr-ticket', appointmentId], ticket);
       onTicketIssued?.(ticket);
-      void ticketQuery.refetch();
     },
   });
 
-  const ticket = reissueMutation.data ?? ticketQuery.data;
+  const ticket = ticketQuery.data ?? reissueMutation.data;
   const error = reissueMutation.error ?? ticketQuery.error;
   const isLoading = ticketQuery.isLoading || reissueMutation.isPending;
 
