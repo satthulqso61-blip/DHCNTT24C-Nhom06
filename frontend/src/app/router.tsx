@@ -35,6 +35,18 @@ const AdminCatalogPage = lazy(() =>
   import('@/pages/AdminCatalogPage').then((m) => ({ default: m.AdminCatalogPage })),
 );
 
+// Vai trò 4: Hồ sơ khám & Phiếu QR (Trương Đang Quy)
+const DoctorTodayPage = lazy(() =>
+  import('@/features/medical-records/pages/DoctorTodayPage').then((m) => ({
+    default: m.DoctorTodayPage,
+  })),
+);
+const DoctorMedicalRecordPage = lazy(() =>
+  import('@/features/medical-records/pages/DoctorMedicalRecordPage').then((m) => ({
+    default: m.DoctorMedicalRecordPage,
+  })),
+);
+
 function FullScreenLoader() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -179,17 +191,24 @@ export function AppRouter() {
 
           {/* Vai trò 4: Hồ sơ khám & Phiếu QR */}
           <Route
-            path="/doctor/today-appointments"
+            path="/doctor/today"
             element={
               <RoleGuard allowedRoles={['DOCTOR']}>
-                <PlaceholderPage
-                  title="Khám bệnh hôm nay"
-                  ownerRole="Vai trò 4 · Trương Đang Quy"
-                  milestone="M3"
-                  description="Hàng đợi bệnh nhân đã check-in QR trong ngày sẽ được phát triển ở Giai đoạn M3."
-                />
+                <DoctorTodayPage />
               </RoleGuard>
             }
+          />
+          <Route
+            path="/doctor/records/:id"
+            element={
+              <RoleGuard allowedRoles={['DOCTOR']}>
+                <DoctorMedicalRecordPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/doctor/today-appointments"
+            element={<Navigate to="/doctor/today" replace />}
           />
           <Route
             path="/medical-records"
@@ -199,7 +218,7 @@ export function AppRouter() {
                   title="Hồ sơ khám bệnh & Đơn thuốc"
                   ownerRole="Vai trò 4 · Trương Đang Quy"
                   milestone="M3"
-                  description="Lập hồ sơ khám, kê đơn, chốt Finalize và tra cứu lịch sử bệnh án sẽ được phát triển ở Giai đoạn M3."
+                  description="Bác sĩ lập hồ sơ tại /doctor/today → /doctor/records/:id. Bệnh nhân xem hồ sơ qua Modal nhúng trong trang Lịch hẹn của tôi."
                 />
               </RoleGuard>
             }

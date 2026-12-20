@@ -2,6 +2,7 @@ using ClinicHub.Api.Authorization;
 using ClinicHub.Api.Extensions;
 using ClinicHub.Application.Common.Models;
 using ClinicHub.Application.Features.Users;
+using ClinicHub.Application.Features.Visits;
 using ClinicHub.Domain.Common;
 using ClinicHub.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -15,10 +16,12 @@ namespace ClinicHub.Api.Controllers;
 public sealed class AdminController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly IVisitService _visitService;
 
-    public AdminController(IUserService userService)
+    public AdminController(IUserService userService, IVisitService visitService)
     {
         _userService = userService;
+        _visitService = visitService;
     }
 
     [HttpPost("doctors")]
@@ -67,6 +70,55 @@ public sealed class AdminController : ControllerBase
             request,
             cancellationToken);
 
+        return result.ToActionResult(HttpContext);
+    }
+
+    [HttpPost("check-ins/verify")]
+    [ProducesResponseType(typeof(QrVerificationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> VerifyQrCheckIn(
+        [FromBody] QrCheckInRequest request,
+        CancellationToken cancellationToken)
+    {
+        long actorUserId = User.GetRequiredUserId();
+        Result<QrVerificationDto> result =
+            await _visitService.VerifyQrCheckInAsync(actorUserId, isAdmin: true, request, cancellationToken);
+        return result.ToActionResult(HttpContext);
+    }
+
+    [HttpPost("check-ins/confirm")]
+    [ProducesResponseType(typeof(CheckInResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmQrCheckIn(
+        [FromBody] QrCheckInRequest request,
+        CancellationToken cancellationToken)
+    {
+        long actorUserId = User.GetRequiredUserId();
+        Result<CheckInResultDto> result =
+            await _visitService.ConfirmQrCheckInAsync(actorUserId, isAdmin: true, request, cancellationToken);
+        return result.ToActionResult(HttpContext);
+    }
+
+    [HttpPatch("appointments/{appointmentId:long}/payment/confirm")]
+    [ProducesResponseType(typeof(PaymentConfirmationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmPayment(
+        [FromRoute] long appointmentId,
+        [FromBody] ConfirmPaymentRequest request,
+        CancellationToken cancellationToken)
+    {
+        long adminUserId = User.GetRequiredUserId();
+        Result<PaymentConfirmationDto> result =
+            await _visitService.ConfirmPaymentAsync(adminUserId, appointmentId, request, cancellationToken);
         return result.ToActionResult(HttpContext);
     }
 }

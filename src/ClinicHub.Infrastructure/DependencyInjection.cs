@@ -21,6 +21,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<QrTicketOptions>(configuration.GetSection(QrTicketOptions.SectionName));
 
         string? connectionString = configuration.GetConnectionString("DefaultConnection");
         bool? useInMemorySetting = configuration.GetValue<bool?>("UseInMemoryDatabase");
@@ -50,10 +51,14 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IDoctorProfileRepository, DoctorProfileRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IAppointmentRepository, AppointmentRepository>();
+        services.AddScoped<ICheckInTokenRepository, CheckInTokenRepository>();
+        services.AddScoped<IMedicalRecordRepository, MedicalRecordRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        services.AddSingleton<IQrTokenService, QrTokenService>();
         services.AddScoped<ClinicHubDbSeeder>();
 
         return services;

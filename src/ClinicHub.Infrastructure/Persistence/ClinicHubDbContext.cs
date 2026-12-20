@@ -20,6 +20,12 @@ public sealed class ClinicHubDbContext : DbContext
     public DbSet<NewsArticle> NewsArticles => Set<NewsArticle>();
     public DbSet<ClinicInfo> ClinicInfos => Set<ClinicInfo>();
 
+    // Bảng tạm của Vai trò 3 (Lịch hẹn) + Bảng Vai trò 4 (Phiếu QR & Hồ sơ khám)
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<CheckInToken> CheckInTokens => Set<CheckInToken>();
+    public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
+    public DbSet<Prescription> Prescriptions => Set<Prescription>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

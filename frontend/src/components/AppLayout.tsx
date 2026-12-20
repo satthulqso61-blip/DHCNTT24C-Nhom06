@@ -115,7 +115,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: 'Khám bệnh & Hồ sơ (Vai trò 4)',
     items: [
       {
-        to: '/doctor/today-appointments',
+        to: '/doctor/today',
         label: 'Khám bệnh hôm nay',
         icon: <Activity className="h-4 w-4" />,
         roles: ['DOCTOR'],
