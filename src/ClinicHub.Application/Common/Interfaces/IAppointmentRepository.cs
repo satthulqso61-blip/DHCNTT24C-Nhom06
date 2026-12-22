@@ -1,0 +1,14 @@
+using ClinicHub.Domain.Entities;
+
+namespace ClinicHub.Application.Common.Interfaces;
+
+public interface IAppointmentRepository
+{
+    Task<Appointment?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
+    Task<Appointment?> GetByIdWithDetailsAsync(long id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Appointment>> GetDoctorAppointmentsByDateAsync(
+        long doctorId,
+        DateOnly date,
+        CancellationToken cancellationToken = default);
+    Task AddAsync(Appointment appointment, CancellationToken cancellationToken = default);
+}

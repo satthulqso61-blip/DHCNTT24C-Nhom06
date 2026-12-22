@@ -1,5 +1,6 @@
 using ClinicHub.Application.Features.Auth;
 using ClinicHub.Application.Features.Users;
+using ClinicHub.Application.Features.Visits;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,6 +13,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IVisitService, VisitService>();
         return services;
     }
 }
