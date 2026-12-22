@@ -142,44 +142,44 @@ export function LoginPage() {
       {/* Cột giới thiệu bên trái */}
       <div className="relative flex flex-col justify-between bg-gradient-to-br from-teal-700 via-teal-800 to-slate-900 p-8 text-white lg:w-5/12 lg:p-12">
         <div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
               <Stethoscope className="h-6 w-6 text-teal-200" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">ClinicHub</h1>
-              <p className="text-xs text-teal-200">Nền tảng đặt lịch khám bệnh trực tuyến</p>
+              <h1 className="text-2xl font-bold tracking-tight">ClinicHub</h1>
+              <p className="text-sm text-teal-200">Nền tảng đặt lịch khám bệnh trực tuyến</p>
             </div>
           </div>
 
           <div className="mt-10 space-y-5">
-            <h2 className="text-2xl leading-snug font-bold sm:text-3xl">
+            <h2 className="text-3xl leading-snug font-bold sm:text-4xl">
               Chăm sóc sức khỏe chủ động, đặt lịch nhanh chóng không chờ đợi
             </h2>
-            <p className="text-sm leading-relaxed text-teal-100/90">
+            <p className="text-base leading-relaxed text-teal-100/90">
               Hệ thống liên thông từ đăng ký lịch khám, phát hành phiếu QR check-in một lần đến lưu
               trữ hồ sơ bệnh án điện tử bảo mật theo phân quyền.
             </p>
           </div>
 
-          <div className="mt-8 space-y-3 rounded-2xl bg-white/10 p-5 ring-1 ring-white/15 backdrop-blur-sm">
+          <div className="mt-8 space-y-3.5 rounded-2xl bg-white/10 p-5 ring-1 ring-white/15 backdrop-blur-sm">
             <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-teal-200 uppercase">
               <Sparkles className="h-4 w-4" />
               Điền nhanh tài khoản mẫu (Mật khẩu: Clinic@123)
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
               {QUICK_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.email}
                   type="button"
                   onClick={() => handleQuickFill(acc)}
-                  className="flex cursor-pointer items-center justify-between rounded-xl bg-white/10 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-white/20"
+                  className="flex cursor-pointer items-center justify-between rounded-xl bg-white/10 px-4 py-3 text-left text-sm transition-colors hover:bg-white/20"
                 >
                   <div>
                     <p className="font-semibold text-white">{acc.label}</p>
-                    <p className="text-teal-100/80">{acc.email}</p>
+                    <p className="text-xs text-teal-100/85">{acc.email}</p>
                   </div>
-                  <span className="rounded-md bg-teal-500/30 px-2 py-0.5 font-mono text-[10px] font-bold text-teal-100">
+                  <span className="rounded-md bg-teal-500/30 px-2.5 py-1 font-mono text-xs font-bold text-teal-100">
                     {acc.roleLabel}
                   </span>
                 </button>
@@ -188,17 +188,17 @@ export function LoginPage() {
           </div>
         </div>
 
-        <div className="mt-8 flex items-center gap-2 text-xs text-teal-200/80">
+        <div className="mt-8 flex items-center gap-2 text-sm text-teal-200/85">
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>Bảo vệ bởi JWT Bearer &amp; HttpOnly Refresh Token xoay vòng</span>
         </div>
       </div>
 
       {/* Cột Form bên phải */}
-      <div className="flex flex-1 items-center justify-center bg-slate-50 p-6 sm:p-10">
-        <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+      <div className="flex flex-1 items-center justify-center bg-slate-50 p-6 sm:p-10 lg:p-14">
+        <div className="w-full max-w-xl rounded-3xl bg-white p-7 shadow-md ring-1 ring-slate-200/90 sm:p-10">
           {/* Thanh chuyển Tab */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1.5" role="tablist">
             <button
               type="button"
               role="tab"
@@ -208,13 +208,13 @@ export function LoginPage() {
                 setServerError(null);
               }}
               className={cn(
-                'flex cursor-pointer items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all',
+                'flex cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-base font-semibold transition-all',
                 activeTab === 'login'
                   ? 'bg-white text-teal-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900',
               )}
             >
-              <LogIn className="h-4 w-4" />
+              <LogIn className="h-5 w-5" />
               Đăng nhập
             </button>
             <button
@@ -226,13 +226,13 @@ export function LoginPage() {
                 setServerError(null);
               }}
               className={cn(
-                'flex cursor-pointer items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all',
+                'flex cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-base font-semibold transition-all',
                 activeTab === 'register'
                   ? 'bg-white text-teal-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900',
               )}
             >
-              <UserPlus className="h-4 w-4" />
+              <UserPlus className="h-5 w-5" />
               Đăng ký bệnh nhân
             </button>
           </div>
@@ -240,9 +240,9 @@ export function LoginPage() {
           {serverError ? (
             <div
               role="alert"
-              className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+              className="mt-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-700"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
               <span>{serverError}</span>
             </div>
           ) : null}
@@ -250,12 +250,12 @@ export function LoginPage() {
           {activeTab === 'login' ? (
             <form
               onSubmit={loginForm.handleSubmit(onLoginSubmit)}
-              className="mt-6 space-y-4"
+              className="mt-7 space-y-5"
               noValidate
             >
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Chào mừng quay trở lại</h2>
-                <p className="text-sm text-slate-500">
+                <h2 className="text-2xl font-bold text-slate-900">Chào mừng quay trở lại</h2>
+                <p className="mt-1 text-base text-slate-500">
                   Đăng nhập bằng tài khoản ClinicHub hoặc chọn nhanh tài khoản mẫu bên cạnh.
                 </p>
               </div>
@@ -263,6 +263,7 @@ export function LoginPage() {
               <Input
                 label="Email"
                 type="email"
+                inputSize="lg"
                 placeholder="name@clinichub.vn"
                 autoComplete="email"
                 required
@@ -273,7 +274,8 @@ export function LoginPage() {
               <Input
                 label="Mật khẩu"
                 type="password"
-                placeholder="••••••••"
+                inputSize="lg"
+                placeholder="Nhập mật khẩu của bạn"
                 autoComplete="current-password"
                 required
                 error={loginForm.formState.errors.password?.message}
@@ -282,8 +284,7 @@ export function LoginPage() {
 
               <Button
                 type="submit"
-                className="mt-2 w-full"
-                size="lg"
+                className="mt-2 h-auto w-full rounded-xl py-3 text-base font-semibold"
                 isLoading={loginForm.formState.isSubmitting}
               >
                 Đăng nhập hệ thống
@@ -292,18 +293,19 @@ export function LoginPage() {
           ) : (
             <form
               onSubmit={registerForm.handleSubmit(onRegisterSubmit)}
-              className="mt-6 space-y-4"
+              className="mt-7 space-y-5"
               noValidate
             >
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Tạo tài khoản Bệnh nhân</h2>
-                <p className="text-sm text-slate-500">
+                <h2 className="text-2xl font-bold text-slate-900">Tạo tài khoản Bệnh nhân</h2>
+                <p className="mt-1 text-base text-slate-500">
                   Đăng ký miễn phí để đặt lịch khám và theo dõi hồ sơ bệnh án của bạn.
                 </p>
               </div>
 
               <Input
                 label="Họ và tên"
+                inputSize="lg"
                 placeholder="Nguyễn Văn A"
                 required
                 error={registerForm.formState.errors.fullName?.message}
@@ -314,6 +316,7 @@ export function LoginPage() {
                 <Input
                   label="Email"
                   type="email"
+                  inputSize="lg"
                   placeholder="patient@example.com"
                   required
                   error={registerForm.formState.errors.email?.message}
@@ -321,6 +324,7 @@ export function LoginPage() {
                 />
                 <Input
                   label="Số điện thoại"
+                  inputSize="lg"
                   placeholder="0901234567"
                   error={registerForm.formState.errors.phone?.message}
                   {...registerForm.register('phone')}
@@ -330,6 +334,7 @@ export function LoginPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Select
                   label="Giới tính"
+                  selectSize="lg"
                   placeholder="Chọn giới tính"
                   options={[
                     { value: 'MALE', label: 'Nam' },
@@ -342,6 +347,7 @@ export function LoginPage() {
                 <Input
                   label="Ngày sinh"
                   type="date"
+                  inputSize="lg"
                   error={registerForm.formState.errors.dateOfBirth?.message}
                   {...registerForm.register('dateOfBirth')}
                 />
@@ -349,6 +355,7 @@ export function LoginPage() {
 
               <Input
                 label="Địa chỉ"
+                inputSize="lg"
                 placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"
                 error={registerForm.formState.errors.address?.message}
                 {...registerForm.register('address')}
@@ -358,6 +365,7 @@ export function LoginPage() {
                 <Input
                   label="Mật khẩu"
                   type="password"
+                  inputSize="lg"
                   placeholder="Ít nhất 8 ký tự"
                   required
                   error={registerForm.formState.errors.password?.message}
@@ -366,6 +374,7 @@ export function LoginPage() {
                 <Input
                   label="Xác nhận mật khẩu"
                   type="password"
+                  inputSize="lg"
                   placeholder="Nhập lại mật khẩu"
                   required
                   error={registerForm.formState.errors.confirmPassword?.message}
@@ -375,8 +384,7 @@ export function LoginPage() {
 
               <Button
                 type="submit"
-                className="mt-2 w-full"
-                size="lg"
+                className="mt-2 h-auto w-full rounded-xl py-3 text-base font-semibold"
                 isLoading={registerForm.formState.isSubmitting}
               >
                 Hoàn tất đăng ký
