@@ -83,7 +83,45 @@ public sealed class ClinicHubDbSeeder
             utcNow,
             cancellationToken);
 
+        await EnsureRole3SeedScheduleSlotsAsync(profile, utcNow, cancellationToken);
         await EnsureRole4SeedAppointmentsAsync(admin, profile, patient, utcNow, cancellationToken);
+    }
+
+    private async Task EnsureRole3SeedScheduleSlotsAsync(
+        DoctorProfile doctorProfile,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken)
+    {
+        bool hasAnySlots = await _dbContext.ScheduleSlots
+            .AnyAsync(x => x.DoctorId == doctorProfile.Id, cancellationToken);
+
+        if (hasAnySlots)
+        {
+            return;
+        }
+
+        DateOnly clinicToday = _qrTokenService.GetClinicDate(utcNow);
+        DateOnly clinicTomorrow = clinicToday.AddDays(1);
+        (DateTimeOffset tomorrowDayStartUtc, _) = _qrTokenService.GetDayWindowUtc(clinicTomorrow);
+
+        var slots = new List<ScheduleSlot>();
+        // Seed morning shift (08:00 - 11:30, 30-min slots) and afternoon shift (13:30 - 16:30) for tomorrow
+        for (int i = 0; i < 7; i++)
+        {
+            DateTimeOffset start = tomorrowDayStartUtc.AddHours(8).AddMinutes(i * 30);
+            slots.Add(ScheduleSlot.Create(doctorProfile.Id, clinicTomorrow, start, start.AddMinutes(30), utcNow));
+        }
+
+        for (int i = 0; i < 6; i++)
+        {
+            DateTimeOffset start = tomorrowDayStartUtc.AddHours(13).AddMinutes(30 + i * 30);
+            slots.Add(ScheduleSlot.Create(doctorProfile.Id, clinicTomorrow, start, start.AddMinutes(30), utcNow));
+        }
+
+        await _dbContext.ScheduleSlots.AddRangeAsync(slots, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Seeded {Count} ScheduleSlots for doctor {DoctorId} on {Date}.", slots.Count, doctorProfile.Id, clinicTomorrow);
     }
 
     private async Task EnsureRole4SeedAppointmentsAsync(

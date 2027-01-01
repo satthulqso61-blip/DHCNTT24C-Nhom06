@@ -1,6 +1,7 @@
 using ClinicHub.Api.Authorization;
 using ClinicHub.Api.Extensions;
 using ClinicHub.Application.Common.Models;
+using ClinicHub.Application.Features.Scheduling;
 using ClinicHub.Application.Features.Users;
 using ClinicHub.Application.Features.Visits;
 using ClinicHub.Domain.Common;
@@ -17,11 +18,16 @@ public sealed class AdminController : ControllerBase
 {
     private readonly IUserService _userService;
     private readonly IVisitService _visitService;
+    private readonly ISchedulingService _schedulingService;
 
-    public AdminController(IUserService userService, IVisitService visitService)
+    public AdminController(
+        IUserService userService,
+        IVisitService visitService,
+        ISchedulingService schedulingService)
     {
         _userService = userService;
         _visitService = visitService;
+        _schedulingService = schedulingService;
     }
 
     [HttpPost("doctors")]
@@ -119,6 +125,67 @@ public sealed class AdminController : ControllerBase
         long adminUserId = User.GetRequiredUserId();
         Result<PaymentConfirmationDto> result =
             await _visitService.ConfirmPaymentAsync(adminUserId, appointmentId, request, cancellationToken);
+        return result.ToActionResult(HttpContext);
+    }
+
+    [HttpGet("appointments")]
+    [ProducesResponseType(typeof(PagedResult<AppointmentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAppointments(
+        [FromQuery] DateOnly? date = null,
+        [FromQuery] AppointmentStatus? status = null,
+        [FromQuery] long? doctorId = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        Result<PagedResult<AppointmentDto>> result = await _schedulingService.GetAdminAppointmentsAsync(
+            date,
+            status,
+            doctorId,
+            search,
+            page,
+            pageSize,
+            cancellationToken);
+        return result.ToActionResult(HttpContext);
+    }
+
+    [HttpPost("appointments")]
+    [ProducesResponseType(typeof(AppointmentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AdminCreateAppointment(
+        [FromBody] AdminCreateAppointmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        long adminUserId = User.GetRequiredUserId();
+        Result<AppointmentDto> result = await _schedulingService.AdminCreateAppointmentAsync(
+            adminUserId,
+            request,
+            cancellationToken);
+        return result.ToCreatedResult(HttpContext);
+    }
+
+    [HttpPatch("appointments/{appointmentId:long}/status")]
+    [ProducesResponseType(typeof(AppointmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AdminUpdateAppointmentStatus(
+        [FromRoute] long appointmentId,
+        [FromBody] AdminUpdateAppointmentStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        long adminUserId = User.GetRequiredUserId();
+        Result<AppointmentDto> result = await _schedulingService.AdminUpdateAppointmentStatusAsync(
+            adminUserId,
+            appointmentId,
+            request,
+            cancellationToken);
         return result.ToActionResult(HttpContext);
     }
 }

@@ -20,6 +20,7 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
 
         builder.Property(x => x.PatientId).IsRequired();
         builder.Property(x => x.DoctorId).IsRequired();
+        builder.Property(x => x.ScheduleSlotId);
         builder.Property(x => x.MedicalServiceId);
         builder.Property(x => x.AppointmentDate).IsRequired();
         builder.Property(x => x.StartTimeUtc).IsRequired();
@@ -48,6 +49,9 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
 
         builder.Property(x => x.CheckedInAt);
         builder.Property(x => x.CompletedAt);
+        builder.Property(x => x.CancelledAt);
+        builder.Property(x => x.CancelReason)
+            .HasMaxLength(500);
 
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.UpdatedAt);
@@ -66,6 +70,11 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
             .HasForeignKey(x => x.DoctorId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(x => x.ScheduleSlot)
+            .WithMany(s => s.Appointments)
+            .HasForeignKey(x => x.ScheduleSlotId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(x => x.MedicalService)
             .WithMany()
             .HasForeignKey(x => x.MedicalServiceId)
@@ -74,6 +83,11 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
         builder.HasIndex(x => x.AppointmentCode)
             .IsUnique()
             .HasDatabaseName("UX_Appointments_Code");
+
+        builder.HasIndex(x => x.ScheduleSlotId)
+            .IsUnique()
+            .HasFilter("\"ScheduleSlotId\" IS NOT NULL AND \"Status\" IN ('Confirmed', 'CheckedIn') AND \"IsDeleted\" = false")
+            .HasDatabaseName("UX_Appointments_ActiveSlot");
 
         builder.HasIndex(x => new { x.DoctorId, x.AppointmentDate, x.Status })
             .HasDatabaseName("IX_Appointments_DoctorId_AppointmentDate_Status");

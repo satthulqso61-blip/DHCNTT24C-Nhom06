@@ -1,6 +1,7 @@
 using ClinicHub.Api.Authorization;
 using ClinicHub.Api.Extensions;
 using ClinicHub.Application.Common.Models;
+using ClinicHub.Application.Features.Scheduling;
 using ClinicHub.Application.Features.Users;
 using ClinicHub.Application.Features.Visits;
 using ClinicHub.Domain.Common;
@@ -16,11 +17,16 @@ public sealed class PatientController : ControllerBase
 {
     private readonly IUserService _userService;
     private readonly IVisitService _visitService;
+    private readonly ISchedulingService _schedulingService;
 
-    public PatientController(IUserService userService, IVisitService visitService)
+    public PatientController(
+        IUserService userService,
+        IVisitService visitService,
+        ISchedulingService schedulingService)
     {
         _userService = userService;
         _visitService = visitService;
+        _schedulingService = schedulingService;
     }
 
     [HttpGet("me/booking-status")]
@@ -31,6 +37,55 @@ public sealed class PatientController : ControllerBase
     {
         long userId = User.GetRequiredUserId();
         Result<LateCancelPenaltyDto> result = await _userService.GetMyBookingStatusAsync(userId, cancellationToken);
+        return result.ToActionResult(HttpContext);
+    }
+
+    [HttpPost("appointments")]
+    [ProducesResponseType(typeof(AppointmentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> BookAppointment(
+        [FromBody] CreateAppointmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        long userId = User.GetRequiredUserId();
+        Result<AppointmentDto> result = await _schedulingService.BookAppointmentAsync(userId, request, cancellationToken);
+        return result.ToCreatedResult(HttpContext);
+    }
+
+    [HttpGet("appointments")]
+    [ProducesResponseType(typeof(PagedResult<AppointmentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetMyAppointments(
+        [FromQuery] string? tab = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        long userId = User.GetRequiredUserId();
+        Result<PagedResult<AppointmentDto>> result =
+            await _schedulingService.GetMyAppointmentsAsync(userId, tab, page, pageSize, cancellationToken);
+        return result.ToActionResult(HttpContext);
+    }
+
+    [HttpPost("appointments/{appointmentId:long}/cancel")]
+    [ProducesResponseType(typeof(CancelAppointmentResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CancelMyAppointment(
+        [FromRoute] long appointmentId,
+        [FromBody] CancelAppointmentRequest? request = null,
+        CancellationToken cancellationToken = default)
+    {
+        long userId = User.GetRequiredUserId();
+        Result<CancelAppointmentResultDto> result = await _schedulingService.CancelMyAppointmentAsync(
+            userId,
+            appointmentId,
+            request ?? new CancelAppointmentRequest(),
+            cancellationToken);
         return result.ToActionResult(HttpContext);
     }
 
