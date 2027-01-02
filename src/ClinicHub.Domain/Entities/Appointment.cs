@@ -15,6 +15,7 @@ public sealed class Appointment : AuditableEntity
     public string AppointmentCode { get; private set; } = string.Empty;
     public long PatientId { get; private set; }
     public long DoctorId { get; private set; }
+    public long? ScheduleSlotId { get; private set; }
     public long? MedicalServiceId { get; private set; }
     public DateOnly AppointmentDate { get; private set; }
     public DateTimeOffset StartTimeUtc { get; private set; }
@@ -27,9 +28,12 @@ public sealed class Appointment : AuditableEntity
     public string? SymptomsNote { get; private set; }
     public DateTimeOffset? CheckedInAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
+    public DateTimeOffset? CancelledAt { get; private set; }
+    public string? CancelReason { get; private set; }
 
     public User? Patient { get; private set; }
     public DoctorProfile? Doctor { get; private set; }
+    public ScheduleSlot? ScheduleSlot { get; private set; }
     public MedicalService? MedicalService { get; private set; }
     public MedicalRecord? MedicalRecord { get; private set; }
     public ICollection<CheckInToken> CheckInTokens { get; private set; } = new List<CheckInToken>();
@@ -43,7 +47,8 @@ public sealed class Appointment : AuditableEntity
         DateTimeOffset endTimeUtc,
         DateTimeOffset utcNow,
         long? medicalServiceId = null,
-        string? symptomsNote = null)
+        string? symptomsNote = null,
+        long? scheduleSlotId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(appointmentCode);
         if (patientId <= 0)
@@ -66,6 +71,7 @@ public sealed class Appointment : AuditableEntity
             AppointmentCode = appointmentCode.Trim().ToUpperInvariant(),
             PatientId = patientId,
             DoctorId = doctorId,
+            ScheduleSlotId = scheduleSlotId,
             MedicalServiceId = medicalServiceId,
             AppointmentDate = appointmentDate,
             StartTimeUtc = startTimeUtc,
@@ -124,6 +130,30 @@ public sealed class Appointment : AuditableEntity
         PaidAt = utcNow;
         PaidConfirmedByUserId = adminUserId;
         PaymentNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        SetUpdatedAudit(utcNow);
+    }
+
+    public void Cancel(DateTimeOffset utcNow, string? reason = null)
+    {
+        if (Status != AppointmentStatus.Confirmed)
+        {
+            throw new InvalidOperationException($"Cannot cancel an appointment in status '{Status}'.");
+        }
+
+        Status = AppointmentStatus.Cancelled;
+        CancelledAt = utcNow;
+        CancelReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        SetUpdatedAudit(utcNow);
+    }
+
+    public void MarkNoShow(DateTimeOffset utcNow)
+    {
+        if (Status != AppointmentStatus.Confirmed)
+        {
+            throw new InvalidOperationException($"Cannot mark an appointment in status '{Status}' as NoShow.");
+        }
+
+        Status = AppointmentStatus.NoShow;
         SetUpdatedAudit(utcNow);
     }
 }

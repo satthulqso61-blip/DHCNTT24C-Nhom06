@@ -1,4 +1,5 @@
 using ClinicHub.Application.Features.Auth;
+using ClinicHub.Application.Features.Scheduling;
 using ClinicHub.Application.Features.Users;
 using ClinicHub.Application.Features.Visits;
 using FluentValidation;
@@ -13,6 +14,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<ISchedulingService, SchedulingService>();
         services.AddScoped<IVisitService, VisitService>();
         return services;
     }

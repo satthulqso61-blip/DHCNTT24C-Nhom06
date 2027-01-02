@@ -1,6 +1,10 @@
+using ClinicHub.Api.Extensions;
+using ClinicHub.Application.Features.Scheduling;
+using ClinicHub.Domain.Common;
+using ClinicHub.Domain.Entities;
+using ClinicHub.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using ClinicHub.Domain.Entities;
 
 namespace ClinicHub.Api.Controllers;
 
@@ -9,7 +13,13 @@ namespace ClinicHub.Api.Controllers;
 public class CatalogPublicController : ControllerBase
 {
     private readonly DbContext _db;
-    public CatalogPublicController(DbContext db) => _db = db;
+    private readonly ISchedulingService _schedulingService;
+
+    public CatalogPublicController(DbContext db, ISchedulingService schedulingService)
+    {
+        _db = db;
+        _schedulingService = schedulingService;
+    }
 
     // Giao tiếp Vai trò 1 (Tân): GET /api/specialties cho modal cấp tài khoản bác sĩ
     [HttpGet("specialties")]
@@ -23,11 +33,59 @@ public class CatalogPublicController : ControllerBase
         return Ok(items);
     }
 
-    // Tìm bác sĩ theo tên & lọc theo chuyên khoa; trả về mã bác sĩ cho Vai trò 3 (/booking)
+    // Tìm bác sĩ theo tên & lọc theo chuyên khoa; trả về mã bác sĩ cho Vai trò 3 (/appointments/book)
     [HttpGet("doctors")]
-    public IActionResult GetDoctors([FromQuery] string? search, [FromQuery] long? specialtyId)
+    public async Task<IActionResult> GetDoctors(
+        [FromQuery] string? search,
+        [FromQuery] long? specialtyId,
+        CancellationToken cancellationToken = default)
     {
-        return Ok(new { message = "Danh sách bác sĩ công khai theo search & specialtyId", search, specialtyId });
+        var query = from d in _db.Set<DoctorProfile>().AsNoTracking()
+                    join u in _db.Set<User>().AsNoTracking() on d.UserId equals u.Id
+                    join s in _db.Set<Specialty>().AsNoTracking() on d.SpecialtyId equals s.Id into specJoin
+                    from spec in specJoin.DefaultIfEmpty()
+                    where u.Status == UserStatus.ACTIVE
+                    select new
+                    {
+                        id = d.Id,
+                        userId = u.Id,
+                        fullName = u.FullName,
+                        avatarUrl = u.AvatarUrl,
+                        degree = d.Degree ?? "Bác sĩ",
+                        specialtyId = d.SpecialtyId,
+                        specialtyName = spec != null ? spec.Name : "Đa khoa",
+                        experienceYears = d.ExperienceYears,
+                        bio = d.Bio ?? string.Empty
+                    };
+
+        if (specialtyId.HasValue)
+        {
+            query = query.Where(x => x.specialtyId == specialtyId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string pattern = search.Trim().ToLowerInvariant();
+            query = query.Where(x =>
+                x.fullName.ToLower().Contains(pattern) ||
+                x.degree.ToLower().Contains(pattern));
+        }
+
+        var doctors = await query.OrderBy(x => x.fullName).ToListAsync(cancellationToken);
+        return Ok(doctors);
+    }
+
+    [HttpGet("doctors/{doctorId:long}/slots")]
+    [ProducesResponseType(typeof(IReadOnlyList<ScheduleSlotDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetAvailableDoctorSlots(
+        [FromRoute] long doctorId,
+        [FromQuery] DateOnly date,
+        CancellationToken cancellationToken = default)
+    {
+        Result<IReadOnlyList<ScheduleSlotDto>> result =
+            await _schedulingService.GetAvailableSlotsByDoctorAsync(doctorId, date, cancellationToken);
+        return result.ToActionResult(HttpContext);
     }
 
     [HttpGet("services")]

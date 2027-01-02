@@ -35,6 +35,28 @@ const AdminCatalogPage = lazy(() =>
   import('@/pages/AdminCatalogPage').then((m) => ({ default: m.AdminCatalogPage })),
 );
 
+// Vai trò 3: Lịch làm việc & Đặt lịch (Trần Thị Kim Quyên)
+const BookAppointmentPage = lazy(() =>
+  import('@/features/scheduling/pages/BookAppointmentPage').then((m) => ({
+    default: m.BookAppointmentPage,
+  })),
+);
+const MyAppointmentsPage = lazy(() =>
+  import('@/features/scheduling/pages/MyAppointmentsPage').then((m) => ({
+    default: m.MyAppointmentsPage,
+  })),
+);
+const DoctorSchedulesPage = lazy(() =>
+  import('@/features/scheduling/pages/DoctorSchedulesPage').then((m) => ({
+    default: m.DoctorSchedulesPage,
+  })),
+);
+const AdminAppointmentsPage = lazy(() =>
+  import('@/features/scheduling/pages/AdminAppointmentsPage').then((m) => ({
+    default: m.AdminAppointmentsPage,
+  })),
+);
+
 // Vai trò 4: Hồ sơ khám & Phiếu QR (Trương Đang Quy)
 const DoctorTodayPage = lazy(() =>
   import('@/features/medical-records/pages/DoctorTodayPage').then((m) => ({
@@ -153,12 +175,7 @@ export function AppRouter() {
             path="/doctor/schedules"
             element={
               <RoleGuard allowedRoles={['DOCTOR', 'ADMIN']}>
-                <PlaceholderPage
-                  title="Quản lý Lịch làm việc Bác sĩ"
-                  ownerRole="Vai trò 3 · Trần Thị Kim Quyên"
-                  milestone="M2"
-                  description="Tạo ca khám, sinh tự động ScheduleSlots và khóa/mở khung giờ sẽ được phát triển ở Giai đoạn M2."
-                />
+                <DoctorSchedulesPage />
               </RoleGuard>
             }
           />
@@ -166,25 +183,25 @@ export function AppRouter() {
             path="/appointments/book"
             element={
               <RoleGuard allowedRoles={['PATIENT']}>
-                <PlaceholderPage
-                  title="Đặt lịch khám bệnh"
-                  ownerRole="Vai trò 3 · Trần Thị Kim Quyên"
-                  milestone="M2"
-                  description="Chọn bác sĩ, khung giờ trống (chống double-booking) và xác nhận đặt lịch sẽ được phát triển ở Giai đoạn M2."
-                />
+                <BookAppointmentPage />
               </RoleGuard>
             }
           />
+          <Route path="/booking" element={<Navigate to="/appointments/book" replace />} />
           <Route
             path="/appointments/my"
             element={
               <RoleGuard allowedRoles={['PATIENT']}>
-                <PlaceholderPage
-                  title="Lịch hẹn của tôi"
-                  ownerRole="Vai trò 3 · Trần Thị Kim Quyên"
-                  milestone="M2"
-                  description="Xem danh sách lịch hẹn, đổi lịch, hủy lịch (kèm cảnh báo hủy muộn) sẽ được phát triển ở Giai đoạn M2."
-                />
+                <MyAppointmentsPage />
+              </RoleGuard>
+            }
+          />
+          <Route path="/my-appointments" element={<Navigate to="/appointments/my" replace />} />
+          <Route
+            path="/admin/appointments"
+            element={
+              <RoleGuard allowedRoles={['ADMIN']}>
+                <AdminAppointmentsPage />
               </RoleGuard>
             }
           />
